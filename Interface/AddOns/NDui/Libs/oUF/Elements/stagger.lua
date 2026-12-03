@@ -31,6 +31,7 @@ local Private = oUF.Private
 
 local STATE = {}
 
+local GameVersion = Private.GameVersion
 local unitIsUnit = Private.unitIsUnit
 
 -- sourced from Blizzard_FrameXMLBase/Constants.lua
@@ -192,11 +193,13 @@ local function Disable(self)
 		self:UnregisterEvent('UNIT_DISPLAYPOWER', VisibilityPath)
 		self:UnregisterEvent('PLAYER_TALENT_UPDATE', VisibilityPath)
 
-		MonkStaggerBar:RegisterEvent('PLAYER_ENTERING_WORLD')
-		MonkStaggerBar:RegisterEvent('PLAYER_SPECIALIZATION_CHANGED')
-		MonkStaggerBar:RegisterEvent('UNIT_DISPLAYPOWER')
-		MonkStaggerBar:RegisterEvent('UNIT_EXITED_VEHICLE')
-		MonkStaggerBar:RegisterEvent('UPDATE_VEHICLE_ACTIONBAR')
+		if(GameVersion.Retail) then
+			MonkStaggerBar:RegisterEvent('PLAYER_ENTERING_WORLD')
+			MonkStaggerBar:RegisterEvent('PLAYER_SPECIALIZATION_CHANGED')
+			MonkStaggerBar:RegisterEvent('UNIT_DISPLAYPOWER')
+			MonkStaggerBar:RegisterEvent('UNIT_EXITED_VEHICLE')
+			MonkStaggerBar:RegisterEvent('UPDATE_VEHICLE_ACTIONBAR')
+		end
 	end
 end
 
@@ -225,7 +228,7 @@ local function Enable(self, unit)
 			element:SetStatusBarTexture([[Interface\TargetingFrame\UI-StatusBar]])
 		end
 
-		if self.mystyle == "player" then -- NDui: only disable MonkStaggerBar for oUF_Player
+		if GameVersion.Retail and self.mystyle == "player" then -- NDui: only disable MonkStaggerBar for oUF_Player
 			MonkStaggerBar:UnregisterEvent('PLAYER_ENTERING_WORLD')
 			MonkStaggerBar:UnregisterEvent('PLAYER_SPECIALIZATION_CHANGED')
 			MonkStaggerBar:UnregisterEvent('UNIT_DISPLAYPOWER')

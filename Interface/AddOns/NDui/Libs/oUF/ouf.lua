@@ -1058,20 +1058,18 @@ do
 					walkObject(nameplate.unitFrame, unit)
 				end
 
-				-- re-parent other elements directly to the nameplate frame, as there doesn't seem
-				-- to be any downsides to be parented there than to the unit frame within,
-				-- and this is the easier solution (no need to actively reparent and show/hide
-				-- the stock unit frame object)
-				nameplate.UnitFrame.WidgetContainer:SetParent(nameplate)
-				nameplate.UnitFrame.WidgetContainer:SetPoint('TOP', nameplate, 'BOTTOM')
-				nameplate.UnitFrame.SoftTargetFrame:SetParent(nameplate)
 			end
+
+			-- Blizzard may assign a different pooled unit frame on each spawn.
+			nameplate.UnitFrame.WidgetContainer:SetParent(nameplate)
+			nameplate.UnitFrame.SoftTargetFrame:SetParent(nameplate)
 
 			if(UnitNameplateShowsWidgetsOnly(unit) or UnitIsGameObject(unit)) then
 				-- pause all active elements and hide the unit frame
 				nameplate.unitFrame:PauseAllElements()
 				nameplate.unitFrame:Hide()
 			else
+				nameplate.UnitFrame.WidgetContainer:SetPoint('TOP', nameplate, 'BOTTOM')
 				-- we need to keep updating the attributes in order to keep correct info,
 				-- as this can change during nameplate re-use
 				nameplate.unitFrame:SetAttribute('unit', unit)
@@ -1190,7 +1188,12 @@ function oUF:AddMetaElement(name, create, update, enable, disable)
 		enable = enable,
 		disable = disable,
 	}
-	self:RegisterMetaFunction('Create' .. name, create)
+	self:RegisterMetaFunction('Create' .. name .. 'Element', create)
+
+	if(name == 'Auras') then
+		-- deprecated fallback, will be removed in oUF 15
+		self:RegisterMetaFunction('Create' .. name, create)
+	end
 end
 
 --[[ oUF:GetUnitFrame(unit)
