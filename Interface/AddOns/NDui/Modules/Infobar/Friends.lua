@@ -156,7 +156,7 @@ local function buildBNetTable(num)
 
 				if client == BNET_CLIENT_WOW and wowProjectID ~= WOW_PROJECT_ID then client = CLIENT_WOW_DIFF end
 
-				tinsert(bnetTable, {i, accountName, charName, factionName, client, status, class, level, infoText, note, broadcastText, broadcastTime})
+				tinsert(bnetTable, {i, accountName, charName, factionName, client, status, class, level, infoText, note, broadcastText, broadcastTime, gameAccountInfo.subIcon})
 			end
 		end
 	end
@@ -474,7 +474,7 @@ function info:FriendsPanel_UpdateButton(button)
 		button.data = friendTable[index]
 	else
 		local bnetIndex = index-onlineFriends
-		local _, accountName, charName, factionName, client, status, class, _, infoText = unpack(bnetTable[bnetIndex])
+		local _, accountName, charName, factionName, client, status, class, _, infoText, _, _, _, subIcon = unpack(bnetTable[bnetIndex], 1, 13)
 
 		button.status:SetTexture(status)
 		local zoneColor = inactiveZone
@@ -487,12 +487,14 @@ function info:FriendsPanel_UpdateButton(button)
 		button.name:SetText(format("%s%s|r (%s|r)", DB.InfoColor, accountName, name))
 		button.zone:SetText(format("%s%s", zoneColor, infoText))
 
-		if client == CLIENT_WOW_DIFF then
+		if (client == CLIENT_WOW_DIFF or client == BNET_CLIENT_WOW) and subIcon and subIcon ~= "" then
+			C_Texture.SetTitleIconTexture(button.gameIcon, BNET_CLIENT_WOW, Enum.TitleIconVersion.Medium, subIcon)
+		elseif client == CLIENT_WOW_DIFF then
 			C_Texture.SetTitleIconTexture(button.gameIcon, BNET_CLIENT_WOW, Enum.TitleIconVersion.Medium)
 		elseif client == BNET_CLIENT_WOW then
 			button.gameIcon:SetTexture("Interface\\FriendsFrame\\PlusManz-"..factionName)
 		else
-			C_Texture.SetTitleIconTexture(button.gameIcon, client, Enum.TitleIconVersion.Medium)
+			C_Texture.SetTitleIconTexture(button.gameIcon, client, Enum.TitleIconVersion.Medium, subIcon)
 		end
 
 		button.isBNet = true
