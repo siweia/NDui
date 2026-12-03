@@ -97,9 +97,10 @@ C.themes["Blizzard_CooldownViewer"] = function()
 				end
 			elseif itemFrame.Icon then
 				if not itemFrame.styled then
-					local icon, mask, overlay = itemFrame:GetRegions()
+					local icon = itemFrame.Icon
+					local mask = icon:GetMaskTexture(1)
+					local outOfRange = itemFrame.OutOfRange
 					mask:Hide()
-					overlay:Hide()
 					icon.bg = B.ReskinIcon(icon, true)
 					icon:SetInside(itemFrame, 2, 2)
 
@@ -111,7 +112,6 @@ C.themes["Blizzard_CooldownViewer"] = function()
 						cooldown:SetSwipeTexture(DB.flatTex)
 					end
 
-					local outOfRange = itemFrame.OutOfRange
 					if outOfRange then
 						outOfRange:SetInside(icon.bg)
 						outOfRange:SetColorTexture(.8, .1, .1, .25)
