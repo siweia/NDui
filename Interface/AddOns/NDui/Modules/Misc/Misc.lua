@@ -669,7 +669,7 @@ function M:QuickMenuButton()
 		local shown = visibleState[which]
 		if not shown then frame:Hide() return end
 
-		if contextData and B:IsSecretValue(contextData.name) then
+		if not contextData or B:IsSecretValue(contextData.name) then
 			frame:Hide()
 			return
 		end
@@ -682,7 +682,16 @@ function M:QuickMenuButton()
 		if gameAccountInfo and gameAccountInfo.characterName and gameAccountInfo.realmName then
 			M.MenuButtonName = gameAccountInfo.characterName.."-"..gameAccountInfo.realmName
 		else
-			M.MenuButtonName = contextData.name.."-"..(contextData.server or DB.MyRealm)
+			if B:IsSecretValue(contextData.surname) or B:IsSecretValue(contextData.unit) then
+				frame:Hide()
+				return
+			end
+
+			local name = UnitPopupSharedUtil.GetFullPlayerName(contextData)
+			if not RegionalUniqueNamesEnabled() and name == contextData.name then
+				name = name..Constants.CharacterNameSeparatorConsts.CHARACTERNAME_REALMNAME_SEPARATOR..DB.MyRealm
+			end
+			M.MenuButtonName = name
 		end
 		frame:Show()
 	end)
