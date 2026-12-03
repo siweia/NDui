@@ -872,8 +872,8 @@ local function customJunkOnClick(self)
 	local texture = info and info.iconFileID
 	local itemID = info and info.itemID
 
-	local price = select(11, C_Item.GetItemInfo(itemID))
-	if texture and price > 0 then
+	local price = itemID and select(11, C_Item.GetItemInfo(itemID))
+	if texture and price and price > 0 then
 		if NDuiADB["CustomJunkList"][itemID] then
 			NDuiADB["CustomJunkList"][itemID] = nil
 		else
