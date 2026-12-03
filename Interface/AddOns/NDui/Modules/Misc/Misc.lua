@@ -289,7 +289,7 @@ end
 
 -- Block invite from strangers
 function M:BlockStrangerInvite()
-	B:RegisterEvent("PARTY_INVITE_REQUEST", function(_, _, _, _, _, _, _, guid)
+	B:RegisterEvent("PARTY_INVITE_REQUEST", function(_, _, _, _, _, _, _, _, guid)
 		if C.db["Misc"]["BlockInvite"] and not (C_BattleNet_GetGameAccountInfoByGUID(guid) or C_FriendList_IsFriend(guid) or IsGuildMember(guid)) then
 			DeclineGroup()
 			StaticPopup_Hide("PARTY_INVITE")
@@ -461,7 +461,7 @@ end
 
 function M:FasterMovieSkip()
 	MovieFrame.closeDialog = MovieFrame.CloseDialog
-	MovieFrame.closeDialog.confirmButton = MovieFrame.CloseDialog.ConfirmButton
+	MovieFrame.closeDialog.confirmButton = MovieFrame.CloseDialog.Buttons.ConfirmButton
 	CinematicFrame.closeDialog.confirmButton = CinematicFrameCloseDialogConfirmButton
 
 	MovieFrame:HookScript("OnKeyDown", skipOnKeyDown)
@@ -669,7 +669,7 @@ function M:QuickMenuButton()
 		local shown = visibleState[which]
 		if not shown then frame:Hide() return end
 
-		if contextData and B:IsSecretValue(contextData.name) then
+		if not contextData or B:IsSecretValue(contextData.name) then
 			frame:Hide()
 			return
 		end
