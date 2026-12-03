@@ -9,9 +9,8 @@ local function reskinFlyoutButton(button)
 		button:SetNormalTexture(0)
 		button:SetPushedTexture(0)
 		button:GetHighlightTexture():SetColorTexture(1, 1, 1, .25)
-		button:GetHighlightTexture():SetInside(button.bg)
-		button.SlotBackground:SetAlpha(0)
-		B.ReskinIconBorder(button.IconBorder, true, true)
+		B.ReskinIconBorder(button.IconBorder, true)
+		B.LockTexCoords(button)
 
 		button.styled = true
 	end
@@ -78,7 +77,7 @@ local function reskinSlotButton(button)
 		if button.CropFrame then button.CropFrame:SetAlpha(0) end
 		resetButton(button)
 		hooksecurefunc(button, "Update", resetButton)
-		B:ResetTexCoord(button.Icon)
+		B.LockTexCoords(button)
 
 		button.styled = true
 	end
@@ -98,6 +97,7 @@ local function reskinQualityContainer(container)
 	button:SetHighlightTexture(0)
 	button.bg = B.ReskinIcon(button.Icon)
 	B.ReskinIconBorder(button.IconBorder, true)
+	B.LockTexCoords(button)
 	reskinArrowInput(container.EditBox)
 end
 
@@ -127,6 +127,7 @@ local function reskinProfessionForm(form)
 		button.CountShadow:SetAlpha(0)
 		button.bg = B.ReskinIcon(button.Icon)
 		B.ReskinIconBorder(button.IconBorder, nil, true)
+		B.LockTexCoords(button)
 		local hl = button:GetHighlightTexture()
 		hl:SetColorTexture(1, 1, 1, .25)
 		hl:SetInside(button.bg)
@@ -177,6 +178,7 @@ local function reskinOutputButtons(self)
 				item.bg = B.ReskinIcon(item.icon)
 				B.ReskinIconBorder(item.IconBorder, true)
 				itemContainer.NameFrame:SetAlpha(0)
+				B.LockTexCoords(item)
 				itemContainer.CritFrame:SetAlpha(0)
 				itemContainer.BorderFrame:Hide()
 				itemContainer.HighlightNameFrame:SetAlpha(0)
@@ -191,6 +193,7 @@ local function reskinOutputButtons(self)
 				item:SetPushedTexture(0)
 				item.bg = B.ReskinIcon(item.icon)
 				B.ReskinIconBorder(item.IconBorder, true)
+				B.LockTexCoords(item)
 			end
 
 			child.styled = true
@@ -266,6 +269,20 @@ local function reskinRecipeListButtons(self)
 	end
 end
 
+local function updateHeader(header)
+	if not header.ButtonText then return end
+	if not header.styled then
+		B.StripTextures(header)
+		local bg = B.CreateBDFrame(header, .25)
+		bg:SetInside()
+		local hl = header:GetHighlightTexture()
+		hl:SetColorTexture(1, 1, 1, .25)
+		hl:SetInside(bg)
+
+		header.styled = true
+	end
+end
+
 C.themes["Blizzard_Professions"] = function()
 	local frame = ProfessionsFrame
 	local craftingPage = frame.CraftingPage
@@ -298,6 +315,7 @@ C.themes["Blizzard_Professions"] = function()
 	for _, button in ipairs(craftingPage.InventorySlots) do
 		button.bg = B.ReskinIcon(button.icon)
 		B.ReskinIconBorder(button.IconBorder)
+		B.LockTexCoords(button)
 		button:SetNormalTexture(0)
 		button:SetPushedTexture(0)
 	end

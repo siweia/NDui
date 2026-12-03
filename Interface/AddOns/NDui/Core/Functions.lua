@@ -740,6 +740,38 @@ do
 		return bg
 	end
 
+	local function resetTexCoords(icon, x1)
+		if x1 ~= .08 then
+			icon:SetTexCoord(.08, .92, .08, .92)
+		end
+	end
+
+	function B:LockTexCoords()
+		if self.lockedTexCoords then return end
+
+		local icon = GetItemButtonIconTexture(self)
+		if not icon then return end
+
+		hooksecurefunc(icon, "SetTexCoord", resetTexCoords)
+
+		local mask = self.Mask
+		if mask then
+			icon:RemoveMaskTexture(mask)
+
+			local normTex = self:GetNormalTexture()
+			if normTex then
+				normTex:RemoveMaskTexture(mask)
+			end
+
+			local pushTex = self:GetPushedTexture()
+			if pushTex then
+				pushTex:RemoveMaskTexture(mask)
+			end
+		end
+
+		self.lockedTexCoords = true
+	end
+
 	function B:PixelIcon(texture, highlight)
 		self.bg = B.CreateBDFrame(self)
 		self.bg:SetAllPoints()
@@ -1271,6 +1303,10 @@ do
 
 	-- Handle editbox
 	function B:ReskinEditBox(height, width)
+		if not self then
+			-- Capture the caller before protected skin/event callbacks unwind the stack.
+			error("NDui: ReskinEditBox received a nil frame. Caller stack:\n"..debugstack(2, 20, 20), 2)
+		end
 		local frameName = self.GetName and self:GetName()
 		for _, region in pairs(blizzRegions) do
 			region = frameName and _G[frameName..region] or self[region]
@@ -1302,6 +1338,10 @@ do
 	end
 
 	function B:ReskinArrow(direction)
+		if not self then
+			-- Capture the caller before protected skin/event callbacks unwind the stack.
+			error("NDui: ReskinArrow received a nil frame. Caller stack:\n"..debugstack(2, 20, 20), 2)
+		end
 		self:SetSize(16, 16)
 		B.Reskin(self, true)
 		if self.Texture then self.Texture:SetAlpha(0) end

@@ -55,7 +55,7 @@ end
 
 local function ReskinRewardButtonWithSize(bu, isMapQuestInfo)
 	ReskinRewardButton(bu)
-	B:ResetTexCoord(bu.Icon)
+	B.LockTexCoords(bu)
 
 	if isMapQuestInfo then
 		bu.Icon:SetSize(29, 29)
@@ -105,6 +105,7 @@ tinsert(C.defaultThemes, function()
 		if not bu.styled then
 			ReskinRewardButtonWithSize(bu, rewardsFrame == MapQuestInfoRewardsFrame)
 			B.ReskinIconBorder(bu.IconBorder)
+			B.LockTexCoords(bu)
 
 			bu.styled = true
 		end

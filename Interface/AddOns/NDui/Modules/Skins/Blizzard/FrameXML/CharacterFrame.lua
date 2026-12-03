@@ -175,10 +175,7 @@ tinsert(C.defaultThemes, function()
 
 		if slot.Mask then slot.Mask:Hide() end
 		B.StripTextures(slot)
-		slot.icon:SetTexCoord(unpack(DB.TexCoord))
-		slot.icon:SetInside()
-		B:ResetTexCoord(slot.icon)
-		slot.bg = B.CreateBDFrame(slot.icon, .25)
+		slot.bg = B.ReskinIcon(slot.icon)
 		slot.bg:SetFrameLevel(3) -- higher than portrait
 		cooldown:SetInside()
 
@@ -188,6 +185,7 @@ tinsert(C.defaultThemes, function()
 		slot.IconOverlay:SetAtlas("CosmeticIconFrame")
 		slot.IconOverlay:SetInside()
 		B.ReskinIconBorder(slot.IconBorder)
+		B.LockTexCoords(slot)
 
 		local popout = slot.popoutButton
 		if popout then

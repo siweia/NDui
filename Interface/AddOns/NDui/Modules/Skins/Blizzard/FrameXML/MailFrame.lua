@@ -16,6 +16,8 @@ tinsert(C.defaultThemes, function()
 	OpenStationeryBackgroundRight:Hide()
 	SendStationeryBackgroundLeft:Hide()
 	SendStationeryBackgroundRight:Hide()
+	InboxFrame.PrevPageButton:GetRegions():Hide()
+	InboxFrame.NextPageButton:GetRegions():Hide()
 
 	B.ReskinPortraitFrame(MailFrame)
 	B.ReskinPortraitFrame(OpenMailFrame)
@@ -59,11 +61,9 @@ tinsert(C.defaultThemes, function()
 
 	for _, button in pairs({OpenMailLetterButton, OpenMailMoneyButton}) do
 		B.StripTextures(button)
-		button.icon:SetTexCoord(texL, texR, texT, texB)
 		button:GetHighlightTexture():SetColorTexture(1, 1, 1, .25)
-		B.CreateBDFrame(button)
-		B:ResetTexCoord(button.icon)
-		if button.Mask then button.Mask:Hide() end
+		B.ReskinIcon(button.icon)
+		B.LockTexCoords(button)
 	end
 
 	for i = 1, INBOXITEMS_TO_DISPLAY do
@@ -73,10 +73,9 @@ tinsert(C.defaultThemes, function()
 		B.StripTextures(button)
 		button:SetCheckedTexture(DB.pushedTex)
 		button:GetHighlightTexture():SetColorTexture(1, 1, 1, .25)
-		button.Icon:SetTexCoord(texL, texR, texT, texB)
 		button.IconBorder:SetAlpha(0)
-		B.CreateBDFrame(button)
-		B:ResetTexCoord(button.Icon)
+		B.ReskinIcon(button.Icon)
+		B.LockTexCoords(button)
 	end
 
 	for i = 1, ATTACHMENTS_MAX_SEND do
@@ -100,11 +99,9 @@ tinsert(C.defaultThemes, function()
 		local button = _G["OpenMailAttachmentButton"..i]
 		B.StripTextures(button)
 		button:GetHighlightTexture():SetColorTexture(1, 1, 1, .25)
-		button.icon:SetTexCoord(texL, texR, texT, texB)
-		button.bg = B.CreateBDFrame(button, .25)
+		button.bg = B.ReskinIcon(button.icon)
 		B.ReskinIconBorder(button.IconBorder)
-		B:ResetTexCoord(button.icon)
-		if button.Mask then button.Mask:Hide() end
+		B.LockTexCoords(button)
 	end
 
 	MailFont_Large:SetTextColor(1, 1, 1)

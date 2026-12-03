@@ -44,6 +44,7 @@ tinsert(C.defaultThemes, function()
 				item.bg = B.ReskinIcon(item.icon)
 				item.bg:SetFrameLevel(item.bg:GetFrameLevel() + 1)
 				B.ReskinIconBorder(item.IconBorder, true)
+				B.LockTexCoords(item)
 
 				pushedFrame:SetAlpha(0)
 				questTexture:SetAlpha(0)

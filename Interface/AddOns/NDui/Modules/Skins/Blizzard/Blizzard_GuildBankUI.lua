@@ -41,6 +41,7 @@ C.themes["Blizzard_GuildBankUI"] = function()
 			button.bg:SetBackdropColor(.3, .3, .3, .3)
 			button.searchOverlay:SetOutside()
 			B.ReskinIconBorder(button.IconBorder)
+			B.LockTexCoords(button)
 		end
 	end
 

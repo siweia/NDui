@@ -21,14 +21,12 @@ C.themes["Blizzard_InspectUI"] = function()
 		local slot = _G["Inspect"..slots[i].."Slot"]
 		if slot.Mask then slot.Mask:Hide() end
 		B.StripTextures(slot)
-		slot.icon:SetTexCoord(unpack(DB.TexCoord))
-		slot.icon:SetInside()
-		B:ResetTexCoord(slot.icon)
-		slot.bg = B.CreateBDFrame(slot.icon, .25)
+		slot.bg = B.ReskinIcon(slot.icon)
 		slot:GetHighlightTexture():SetColorTexture(1, 1, 1, .25)
 		B.ReskinIconBorder(slot.IconBorder)
 		slot.IconOverlay:SetAtlas("CosmeticIconFrame")
 		slot.IconOverlay:SetInside()
+		B.LockTexCoords(slot)
 	end
 
 	local function UpdateCosmetic(self)

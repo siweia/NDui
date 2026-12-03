@@ -13,6 +13,7 @@ tinsert(C.defaultThemes, function()
 		button.bg = B.ReskinIcon(button.icon)
 		B:ResetTexCoord(button.icon)
 		B.ReskinIconBorder(button.IconBorder)
+		B.LockTexCoords(button)
 	end)
 
 	hooksecurefunc("EquipmentFlyout_DisplayButton", function(button)

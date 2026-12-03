@@ -43,6 +43,7 @@ tinsert(C.defaultThemes, function()
 		bu.IconOverlay2:SetInside()
 		bu.bg = B.CreateBDFrame(bu.icon, .25)
 		B.ReskinIconBorder(bu.IconBorder)
+		B.LockTexCoords(bu)
 	end
 
 	for i = 1, MAX_TRADE_ITEMS do

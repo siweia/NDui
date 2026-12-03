@@ -62,6 +62,7 @@ tinsert(C.defaultThemes, function()
 				item.bg:SetFrameLevel(item.bg:GetFrameLevel() + 1)
 				B.ReskinIconBorder(item.IconBorder, true)
 				item.IconOverlay:SetAlpha(0)
+				B.LockTexCoords(item)
 			end
 
 			button.styled = true

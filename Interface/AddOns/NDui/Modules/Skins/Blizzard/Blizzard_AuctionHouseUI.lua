@@ -21,6 +21,7 @@ local function reskinSellPanel(frame)
 	itemButton.Highlight:SetAllPoints(itemButton.Icon)
 	itemButton.bg = B.ReskinIcon(itemButton.Icon)
 	B.ReskinIconBorder(itemButton.IconBorder)
+	B.LockTexCoords(itemButton)
 
 	B.ReskinInput(frame.QuantityInput.InputBox)
 	B.Reskin(frame.QuantityInput.MaxButton)
@@ -121,6 +122,7 @@ local function reskinItemDisplay(itemDisplay, needInit)
 	end
 	itemButton.bg = B.ReskinIcon(itemButton.Icon)
 	B.ReskinIconBorder(itemButton.IconBorder, needInit)
+	B.LockTexCoords(itemButton)
 
 	local hl = itemButton:GetHighlightTexture()
 	hl:SetColorTexture(1, 1, 1, .25)
