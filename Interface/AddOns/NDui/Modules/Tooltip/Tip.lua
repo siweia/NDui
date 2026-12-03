@@ -556,8 +556,9 @@ end
 function TT:ResetUnit(btn)
 	if GameTooltip:IsForbidden() then return end
 
-	local unit = GameTooltip:GetUnit() or "mouseover"
+	local _, unit = GameTooltip:GetUnit()
 	if B:IsSecretValue(unit) then return end
+	unit = unit or "mouseover"
 
 	if GameTooltip:IsShown() and btn == "LSHIFT" and TT:UnitExists(unit) then
 		GameTooltip:RefreshData()
