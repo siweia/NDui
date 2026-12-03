@@ -99,7 +99,8 @@ function M:ExpBar_Update()
 			minBar = C_Housing.GetHouseLevelFavorForLevel(level)
 			maxBar = C_Housing.GetHouseLevelFavorForLevel(level + 1)
 			self:SetStatusBarColor(1, .8, 0)
-			self:SetBarValues(current, minBar, maxBar, level)
+			self:SetMinMaxValues(minBar, maxBar)
+			self:SetValue(current)
 			self:Show()
 		end
 	elseif IsWatchingHonorAsXP() then
