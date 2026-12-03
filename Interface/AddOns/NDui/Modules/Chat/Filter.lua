@@ -3,7 +3,7 @@ local B, C, L, DB = unpack(ns)
 local module = B:GetModule("Chat")
 
 local strbyte, strfind, strmatch, gmatch, gsub, strrep, format = string.byte, string.find, string.match, string.gmatch, string.gsub, string.rep, string.format
-local pairs, ipairs, tonumber = pairs, ipairs, tonumber
+local pairs, ipairs = pairs, ipairs
 local abs, floor, min, max, tremove = math.abs, math.floor, math.min, math.max, table.remove
 local IsGuildMember, C_FriendList_IsFriend, IsGUIDInGroup, C_Timer_After = IsGuildMember, C_FriendList.IsFriend, IsGUIDInGroup, C_Timer.After
 local Ambiguate, UnitIsUnit, GetTime, SetCVar = Ambiguate, UnitIsUnit, GetTime, SetCVar
@@ -167,17 +167,14 @@ local addonBlockList = {
 	"<小队物品等级:.+>", "<LFG>", "进度:", "属性通报", "汐寒", "wow.+兑换码", "wow.+验证码", "<有爱提示>", "：.+>", "|Hspell.+=>"
 }
 
-local cvar
-local function toggleCVar(value)
-	value = tonumber(value) or 1
-	SetCVar(cvar, value)
-end
-
 function module:ToggleChatBubble(party)
-	cvar = "chatBubbles"..(party and "Party" or "")
+	local cvar = "chatBubbles"..(party and "Party" or "")
 	if not GetCVarBool(cvar) then return end
-	toggleCVar(0)
-	C_Timer_After(.01, toggleCVar)
+	local value = GetCVar(cvar)
+	SetCVar(cvar, 0)
+	C_Timer_After(.01, function()
+		SetCVar(cvar, value)
+	end)
 end
 
 function module:UpdateAddOnBlocker(event, msg, author)
