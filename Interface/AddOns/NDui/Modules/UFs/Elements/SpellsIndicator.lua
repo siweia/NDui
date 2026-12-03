@@ -135,7 +135,7 @@ function UF:CreateSpellsIndicator(self)
 	if #spellIDs == 0 then return end
 	sort(spellIDs)
 
-	local element = self:CreateAuras()
+	local element = self:CreateAurasElement()
 	element:SetAllPoints(self.Health)
 	element.disableMouse = true
 

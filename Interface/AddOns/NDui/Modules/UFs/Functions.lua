@@ -1546,7 +1546,7 @@ local function AddAuraGroup(element, name, filter, count, index, candidateFilter
 end
 
 local function CreateAuraElement(self, options)
-	local element = self:CreateAuras({
+	local element = self:CreateAurasElement({
 		initialAnchor = options.initialAnchor,
 		growthX = options.growthX,
 		growthY = options.growthY,
