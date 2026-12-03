@@ -97,9 +97,17 @@ C.themes["Blizzard_CooldownViewer"] = function()
 				end
 			elseif itemFrame.Icon then
 				if not itemFrame.styled then
-					local icon, mask, overlay = itemFrame:GetRegions()
+					local icon = itemFrame.Icon
+					local mask = icon:GetMaskTexture(1)
+					local outOfRange = itemFrame.OutOfRange
 					mask:Hide()
-					overlay:Hide()
+					-- Only inspect the static decoration, not the spell icon or range texture.
+					for _, region in ipairs({itemFrame:GetRegions()}) do
+						if region ~= icon and region ~= mask and region ~= outOfRange and region:IsObjectType("Texture")
+							and region:GetAtlas() == "UI-HUD-CoolDownManager-IconOverlay" then
+							region:Hide()
+						end
+					end
 					icon.bg = B.ReskinIcon(icon, true)
 					icon:SetInside(itemFrame, 2, 2)
 
@@ -111,7 +119,6 @@ C.themes["Blizzard_CooldownViewer"] = function()
 						cooldown:SetSwipeTexture(DB.flatTex)
 					end
 
-					local outOfRange = itemFrame.OutOfRange
 					if outOfRange then
 						outOfRange:SetInside(icon.bg)
 						outOfRange:SetColorTexture(.8, .1, .1, .25)

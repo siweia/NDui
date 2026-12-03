@@ -13,9 +13,6 @@ local function handleSkillButton(button)
 	button.bg = B.ReskinIcon(button.IconTexture)
 	button.highlightTexture:SetInside(button.bg)
 	hooksecurefunc(button, "UpdateButton", replaceHighlight)
-
-	local nameFrame = _G[button:GetName().."NameFrame"]
-	if nameFrame then nameFrame:Hide() end
 end
 
 C.themes["Blizzard_ProfessionsBook"] = function()
@@ -25,23 +22,24 @@ C.themes["Blizzard_ProfessionsBook"] = function()
 
 	-- Professions
 
+	local content = ProfessionsBookFrame.ProfessionsContentFrame
 	local professions = {"PrimaryProfession1", "PrimaryProfession2", "SecondaryProfession1", "SecondaryProfession2", "SecondaryProfession3"}
 
 	for i, button in pairs(professions) do
-		local bu = _G[button]
-		bu.professionName:SetTextColor(1, 1, 1)
+		local bu = content[button]
+		bu.ProfessionName:SetTextColor(1, 1, 1)
 		bu.missingHeader:SetTextColor(1, 1, 1)
 		bu.missingText:SetTextColor(1, 1, 1)
 
-		B.StripTextures(bu.statusBar)
-		bu.statusBar:SetHeight(10)
-		bu.statusBar:SetStatusBarTexture(DB.bdTex)
-		bu.statusBar:GetStatusBarTexture():SetGradient("VERTICAL", CreateColor(0, .6, 0, 1), CreateColor(0, .8, 0, 1))
-		bu.statusBar.rankText:SetPoint("CENTER")
-		B.CreateBDFrame(bu.statusBar, .25)
+		B.StripTextures(bu.StatusBar)
+		bu.StatusBar:SetHeight(10)
+		bu.StatusBar:SetStatusBarTexture(DB.bdTex)
+		bu.StatusBar:GetStatusBarTexture():SetGradient("VERTICAL", CreateColor(0, .6, 0, 1), CreateColor(0, .8, 0, 1))
+		bu.StatusBar.rankText:SetPoint("CENTER")
+		B.CreateBDFrame(bu.StatusBar, .25)
 		if i > 2 then
-			bu.statusBar:ClearAllPoints()
-			bu.statusBar:SetPoint("BOTTOMLEFT", 16, 3)
+			bu.StatusBar:ClearAllPoints()
+			bu.StatusBar:SetPoint("BOTTOMLEFT", 16, 3)
 		end
 
 		handleSkillButton(bu.SpellButton1)
@@ -49,11 +47,11 @@ C.themes["Blizzard_ProfessionsBook"] = function()
 	end
 
 	for i = 1, 2 do
-		local bu = _G["PrimaryProfession"..i]
-		_G["PrimaryProfession"..i.."IconBorder"]:Hide()
+		local bu = content["PrimaryProfession"..i]
+		bu.IconBorder:Hide()
 
-		bu.professionName:ClearAllPoints()
-		bu.professionName:SetPoint("TOPLEFT", 100, -4)
+		bu.ProfessionName:ClearAllPoints()
+		bu.ProfessionName:SetPoint("TOPLEFT", 100, -4)
 		bu.icon:SetAlpha(1)
 		bu.icon:SetDesaturated(false)
 		B.ReskinIcon(bu.icon)
@@ -63,7 +61,7 @@ C.themes["Blizzard_ProfessionsBook"] = function()
 		bg:SetPoint("BOTTOMRIGHT", 0, -5)
 	end
 
-	hooksecurefunc("FormatProfession", function(frame, index)
+	hooksecurefunc(ProfessionsBookFrame, "FormatProfession", function(_, frame, index)
 		if index then
 			local _, texture = GetProfessionInfo(index)
 
@@ -73,7 +71,7 @@ C.themes["Blizzard_ProfessionsBook"] = function()
 		end
 	end)
 
-	B.CreateBDFrame(SecondaryProfession1, .25)
-	B.CreateBDFrame(SecondaryProfession2, .25)
-	B.CreateBDFrame(SecondaryProfession3, .25)
+	B.CreateBDFrame(content.SecondaryProfession1, .25)
+	B.CreateBDFrame(content.SecondaryProfession2, .25)
+	B.CreateBDFrame(content.SecondaryProfession3, .25)
 end
