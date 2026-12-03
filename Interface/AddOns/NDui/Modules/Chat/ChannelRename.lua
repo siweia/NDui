@@ -174,9 +174,12 @@ local processedCount = 0
 local PROCESSED_LINES_MAX = 200
 
 -- Chat event filter: format message, respect window settings, use correct colors
-local function ChatMsgFilter(self, event, msg, sender, language, channelString, target, flags, zoneChannelID, channelIndex, channelBaseName, languageID, lineID, senderGUID, bnSenderID, isMobile, isSubtitle, hideSenderInLetterbox, suppressRaidIcons)
+local function ChatMsgFilter(self, event, ...)
+	local msg, sender, language, channelString, target, flags, zoneChannelID, channelIndex, channelBaseName, languageID, lineID, senderGUID, bnSenderID, isMobile, isSubtitle, hideSenderInLetterbox, suppressRaidIcons = ...
 	-- Let Blizzard's secure handler process restricted chat values.
-	if B:IsSecretValue(msg) or B:IsSecretValue(sender) then return end
+	if B:IsSecretValue(msg) or B:IsSecretValue(sender) or B:IsSecretValue(senderGUID) or B:IsSecretValue(bnSenderID) then return end
+	-- Censored lines use Blizzard's own reveal formatter.
+	if C_ChatInfo.IsChatLineCensored(lineID) then return end
 
 	if strfind(msg, INTERFACE_ACTION_BLOCKED) and not DB.isDeveloper then
 		return true
@@ -200,7 +203,7 @@ local function ChatMsgFilter(self, event, msg, sender, language, channelString, 
 	local chatType = strsub(event, 10)
 	local chatGroup = ChatFrameUtil.GetChatCategory(chatType)
 	local channelLength = strlen(channelString)
-	local chatTarget
+	local chatTarget = GetChatTarget(chatGroup, sender, channelIndex)
 
 	-- For CHANNEL type: check self.channelList (mirrors Blizzard's logic in MessageEventHandler)
 	-- For non-CHANNEL types: use FCFManager_ShouldSuppressMessage
@@ -220,7 +223,6 @@ local function ChatMsgFilter(self, event, msg, sender, language, channelString, 
 			end
 		end
 	else
-		chatTarget = GetChatTarget(chatGroup, sender, channelIndex)
 		if FCFManager_ShouldSuppressMessage(self, chatGroup, chatTarget) then
 			return true
 		end
@@ -237,65 +239,76 @@ local function ChatMsgFilter(self, event, msg, sender, language, channelString, 
 
 	-- Get correct color
 	local info
+	local infoType = chatType
 	if chatType == "CHANNEL" and channelIndex and channelIndex > 0 then
-		info = ChatTypeInfo["CHANNEL"..channelIndex] or ChatTypeInfo[chatType]
+		infoType = "CHANNEL"..channelIndex
+		info = ChatTypeInfo[infoType] or ChatTypeInfo[chatType]
 	else
 		info = ChatTypeInfo[chatType]
 	end
 	info = info or ChatTypeInfo["SYSTEM"]
 
-	-- URL highlighting
-	msg = gsub(msg, "(%s?)(%d%d?%d?%.%d%d?%d?%.%d%d?%d?%.%d%d?%d?:%d%d?%d?%d?%d?)(%s?)", highlightURL)
-	msg = gsub(msg, "(%s?)(%d%d?%d?%.%d%d?%d?%.%d%d?%d?%.%d%d?%d?)(%s?)", highlightURL)
-	msg = gsub(msg, "(%s?)([%w_-]+%.?[%w_-]+%.[%w_-]+:%d%d%d?%d?%d?)(%s?)", highlightURL)
-	msg = gsub(msg, "(%s?)(%a+://[%w_/%.%?%%=~&-'%-]+)(%s?)", highlightURL)
-	msg = gsub(msg, "(%s?)(www%.[%w_/%.%?%%=~&-'%-]+)(%s?)", highlightURL)
-	msg = gsub(msg, "(%s?)([_%w-%.~-]+@[_%w-]+%.[_%w-%.]+)(%s?)", highlightURL)
-
 	-- Build formatted message
 	local formatKey = _G["CHAT_"..chatType.."_GET"]
 	if not formatKey then return end
+	local msgTime = time()
 
-	local coloredName = ChatFrameUtil.GetDecoratedSenderName(event, msg, sender, language, channelString, target, flags, zoneChannelID, channelIndex, channelBaseName, languageID, lineID, senderGUID, bnSenderID, isMobile)
-	-- Sender name is readable, but the class color behind it can be secret in instances/PvP,
-	-- which makes the whole decorated name secret. "["..coloredName.."]" would then throw.
-	if B:IsSecretValue(coloredName) then return end
-	local pflag = ChatFrameUtil.GetPFlag(flags, zoneChannelID, channelIndex)
-	if B:IsSecretValue(pflag) then pflag = "" end
+	local function MessageFormatter(message, _, maskFrame)
+		maskFrame = maskFrame or self
+		local coloredName = ChatFrameUtil.GetDecoratedSenderNameForFrame(maskFrame, event, msg, sender, language, channelString, target, flags, zoneChannelID, channelIndex, channelBaseName, languageID, lineID, senderGUID, bnSenderID, isMobile)
+		if B:IsSecretValue(coloredName) then return end
+		local pflag = ChatFrameUtil.GetPFlag(flags, zoneChannelID, channelIndex)
+		if B:IsSecretValue(pflag) then pflag = "" end
+		local msg = ChatFrameUtil.GetMaskedMessageDisplayText(chatType, message or msg, senderGUID, maskFrame)
 
-	local playerLink
-	if chatType == "BN_WHISPER" or chatType == "BN_WHISPER_INFORM" then
-		playerLink = GetBNPlayerLink(sender, "["..coloredName.."]", bnSenderID, lineID, chatGroup, 0)
-	else
-		playerLink = GetPlayerLink(sender, "["..coloredName.."]", lineID, chatGroup, 0)
-	end
+		-- URL highlighting follows masking so hidden text cannot leave clickable URLs.
+		msg = gsub(msg, "(%s?)(%d%d?%d?%.%d%d?%d?%.%d%d?%d?%.%d%d?%d?:%d%d?%d?%d?%d?)(%s?)", highlightURL)
+		msg = gsub(msg, "(%s?)(%d%d?%d?%.%d%d?%d?%.%d%d?%d?%.%d%d?%d?)(%s?)", highlightURL)
+		msg = gsub(msg, "(%s?)([%w_-]+%.?[%w_-]+%.[%w_-]+:%d%d%d?%d?%d?)(%s?)", highlightURL)
+		msg = gsub(msg, "(%s?)(%a+://[%w_/%.%?%%=~&-'%-]+)(%s?)", highlightURL)
+		msg = gsub(msg, "(%s?)(www%.[%w_/%.%?%%=~&-'%-]+)(%s?)", highlightURL)
+		msg = gsub(msg, "(%s?)([_%w-%.~-]+@[_%w-]+%.[_%w-%.]+)(%s?)", highlightURL)
 
-	msg = gsub(msg, "%%", "%%%%")
-	msg = C_ChatInfo.ReplaceIconAndGroupExpressions(msg, suppressRaidIcons)
-	msg = RemoveExtraSpaces(msg)
-
-	local outMsg = format(formatKey..msg, pflag..playerLink)
-
-	-- Add channel prefix for custom channels
-	if channelLength > 0 then
-		local channelName = ChatFrameUtil.ResolvePrefixedChannelName(channelString)
-		if channelName then
-			outMsg = "|Hchannel:channel:"..(channelIndex or 0).."|h["..channelName.."]|h "..outMsg
+		local playerLink
+		if chatType == "BN_WHISPER" or chatType == "BN_WHISPER_INFORM" then
+			playerLink = GetBNPlayerLink(sender, "["..coloredName.."]", bnSenderID, lineID, chatGroup, 0)
+		else
+			playerLink = GetPlayerLink(sender, "["..coloredName.."]", lineID, chatGroup, 0)
 		end
+
+		msg = gsub(msg, "%%", "%%%%")
+		msg = C_ChatInfo.ReplaceIconAndGroupExpressions(msg, suppressRaidIcons)
+		msg = RemoveExtraSpaces(msg)
+
+		local outMsg = format(formatKey..msg, pflag..playerLink)
+
+		-- Add channel prefix for custom channels
+		if channelLength > 0 then
+			local channelName = ChatFrameUtil.ResolvePrefixedChannelName(channelString)
+			if channelName then
+				outMsg = "|Hchannel:channel:"..(channelIndex or 0).."|h["..channelName.."]|h "..outMsg
+			end
+		end
+
+		-- Apply NDui modifications without changing the original message time.
+		if NDuiADB["TimestampFormat"] > 1 then
+			local timeStamp = TimeUtil.BetterDate(DB.GreyColor..timestampFormat[NDuiADB["TimestampFormat"]].."|r", msgTime)
+			outMsg = timeStamp..outMsg
+		end
+
+		outMsg = gsub(outMsg, "(|Hplayer:([^|:]+))", AddAuthorLogo)
+		if isCN then outMsg = gsub(outMsg, cnPattern, KillCNColon) end
+		--outMsg = gsub(outMsg, enPattern, KillColon)
+		outMsg = gsub(outMsg, matchPattern, AbbrChannelName)
+		return outMsg
 	end
 
-	-- Apply NDui modifications
-	if NDuiADB["TimestampFormat"] > 1 then
-		local timeStamp = TimeUtil.BetterDate(DB.GreyColor..timestampFormat[NDuiADB["TimestampFormat"]].."|r", time())
-		outMsg = timeStamp..outMsg
-	end
-
-	outMsg = gsub(outMsg, "(|Hplayer:([^|:]+))", AddAuthorLogo)
-	if isCN then outMsg = gsub(outMsg, cnPattern, KillCNColon) end
-	--outMsg = gsub(outMsg, enPattern, KillColon)
-	outMsg = gsub(outMsg, matchPattern, AbbrChannelName)
-
-	self:AddMessage(outMsg, info.r, info.g, info.b, info.id)
+	local outMsg = MessageFormatter()
+	if not outMsg then return end
+	local accessID = ChatHistory_GetAccessID(chatGroup, chatTarget)
+	local typeID = ChatHistory_GetAccessID(infoType, chatTarget, senderGUID or bnSenderID)
+	local eventArgs = SafePack(...)
+	self:AddMessage(outMsg, info.r, info.g, info.b, info.id, accessID, typeID, event, eventArgs, MessageFormatter)
 
 	-- Fix whisper reply
 	if chatType == "WHISPER" or chatType == "BN_WHISPER" then
