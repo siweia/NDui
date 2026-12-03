@@ -2,7 +2,7 @@
 local B, C, L, DB = unpack(ns)
 local module = B:GetModule("Chat")
 
-local gsub, strfind, strmatch, format, strsub, strlen, strupper = string.gsub, string.find, string.match, string.format, string.sub, string.len, string.upper
+local gsub, strfind, strmatch, format, strsub, strlen, strupper, strlower = string.gsub, string.find, string.match, string.format, string.sub, string.len, string.upper, string.lower
 local tostring = tostring
 local BetterDate, time, date, GetCVarBool = BetterDate, time, date, GetCVarBool
 local RemoveExtraSpaces = RemoveExtraSpaces
@@ -200,6 +200,7 @@ local function ChatMsgFilter(self, event, msg, sender, language, channelString, 
 	local chatType = strsub(event, 10)
 	local chatGroup = ChatFrameUtil.GetChatCategory(chatType)
 	local channelLength = strlen(channelString)
+	local chatTarget
 
 	-- For CHANNEL type: check self.channelList (mirrors Blizzard's logic in MessageEventHandler)
 	-- For non-CHANNEL types: use FCFManager_ShouldSuppressMessage
@@ -219,8 +220,17 @@ local function ChatMsgFilter(self, event, msg, sender, language, channelString, 
 			end
 		end
 	else
-		local chatTarget = GetChatTarget(chatGroup, sender, channelIndex)
+		chatTarget = GetChatTarget(chatGroup, sender, channelIndex)
 		if FCFManager_ShouldSuppressMessage(self, chatGroup, chatTarget) then
+			return true
+		end
+	end
+
+	if chatGroup == "WHISPER" or chatGroup == "BN_WHISPER" then
+		local name = strlower(sender)
+		if self.privateMessageList and not self.privateMessageList[name] then
+			return true
+		elseif self.excludePrivateMessageList and self.excludePrivateMessageList[name] and GetCVar("whisperMode") ~= "popout_and_inline" then
 			return true
 		end
 	end
