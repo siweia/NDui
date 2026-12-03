@@ -322,7 +322,7 @@ C.themes["Blizzard_Collections"] = function()
 
 	-- Progress bar
 
-	local progressBar = ToyBox.progressBar
+	local progressBar = ToyBox.ProgressTracker
 	progressBar.border:Hide()
 	progressBar:DisableDrawLayer("BACKGROUND")
 

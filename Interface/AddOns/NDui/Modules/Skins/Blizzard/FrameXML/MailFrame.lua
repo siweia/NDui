@@ -16,8 +16,8 @@ tinsert(C.defaultThemes, function()
 	OpenStationeryBackgroundRight:Hide()
 	SendStationeryBackgroundLeft:Hide()
 	SendStationeryBackgroundRight:Hide()
-	InboxPrevPageButton:GetRegions():Hide()
-	InboxNextPageButton:GetRegions():Hide()
+	InboxFrame.PrevPageButton:GetRegions():Hide()
+	InboxFrame.NextPageButton:GetRegions():Hide()
 
 	B.ReskinPortraitFrame(MailFrame)
 	B.ReskinPortraitFrame(OpenMailFrame)
@@ -37,8 +37,8 @@ tinsert(C.defaultThemes, function()
 	B.ReskinTrimScroll(OpenMailScrollFrame.ScrollBar)
 	B.ReskinRadio(SendMailSendMoneyButton)
 	B.ReskinRadio(SendMailCODButton)
-	B.ReskinArrow(InboxPrevPageButton, "left")
-	B.ReskinArrow(InboxNextPageButton, "right")
+	B.ReskinArrow(InboxFrame.PrevPageButton, "left")
+	B.ReskinArrow(InboxFrame.NextPageButton, "right")
 
 	B.CreateBDFrame(OpenMailScrollFrame, .25)
 	local bg = B.CreateBDFrame(SendMailScrollFrame, .25)
@@ -61,9 +61,9 @@ tinsert(C.defaultThemes, function()
 
 	for _, button in pairs({OpenMailLetterButton, OpenMailMoneyButton}) do
 		B.StripTextures(button)
-		button.icon:SetTexCoord(texL, texR, texT, texB)
 		button:GetHighlightTexture():SetColorTexture(1, 1, 1, .25)
-		B.CreateBDFrame(button)
+		B.ReskinIcon(button.icon)
+		B.LockTexCoords(button)
 	end
 
 	for i = 1, INBOXITEMS_TO_DISPLAY do
@@ -73,9 +73,9 @@ tinsert(C.defaultThemes, function()
 		B.StripTextures(button)
 		button:SetCheckedTexture(DB.pushedTex)
 		button:GetHighlightTexture():SetColorTexture(1, 1, 1, .25)
-		button.Icon:SetTexCoord(texL, texR, texT, texB)
 		button.IconBorder:SetAlpha(0)
-		B.CreateBDFrame(button)
+		B.ReskinIcon(button.Icon)
+		B.LockTexCoords(button)
 	end
 
 	for i = 1, ATTACHMENTS_MAX_SEND do
@@ -99,9 +99,9 @@ tinsert(C.defaultThemes, function()
 		local button = _G["OpenMailAttachmentButton"..i]
 		B.StripTextures(button)
 		button:GetHighlightTexture():SetColorTexture(1, 1, 1, .25)
-		button.icon:SetTexCoord(texL, texR, texT, texB)
-		button.bg = B.CreateBDFrame(button, .25)
+		button.bg = B.ReskinIcon(button.icon)
 		B.ReskinIconBorder(button.IconBorder)
+		B.LockTexCoords(button)
 	end
 
 	MailFont_Large:SetTextColor(1, 1, 1)

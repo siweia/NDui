@@ -94,6 +94,7 @@ local function ReskinWidgetItemDisplay(item)
 	if not item.bg then
 		item.bg = B.ReskinIcon(item.Icon)
 		B.ReskinIconBorder(item.IconBorder, true)
+		B.LockTexCoords(item)
 	end
 	item.IconMask:Hide()
 end

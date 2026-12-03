@@ -63,6 +63,7 @@ local function reskinContainer(container)
 	local button = container.Button
 	button.bg = B.ReskinIcon(button.Icon)
 	B.ReskinIconBorder(button.IconBorder)
+	B.LockTexCoords(button)
 	button:SetNormalTexture(0)
 	button:SetPushedTexture(0)
 	button:GetHighlightTexture():SetColorTexture(1, 1, 1, .25)
@@ -81,6 +82,7 @@ local function reskinOrderIcon(child)
 	if button and button.IconBorder then
 		button.bg = B.ReskinIcon(button.Icon)
 		B.ReskinIconBorder(button.IconBorder)
+		B.LockTexCoords(button)
 	end
 	child.styled = true
 end
@@ -140,6 +142,7 @@ C.themes["Blizzard_ProfessionsCustomerOrders"] = function()
 	itemButton.CircleMask:Hide()
 	itemButton.bg = B.ReskinIcon(itemButton.Icon)
 	B.ReskinIconBorder(itemButton.IconBorder, true, true)
+	B.LockTexCoords(itemButton)
 
 	local hl = itemButton:GetHighlightTexture()
 	hl:SetColorTexture(1, 1, 1, .25)
@@ -195,6 +198,7 @@ C.themes["Blizzard_ProfessionsCustomerOrders"] = function()
 			if button and not button.styled then
 				button.bg = B.ReskinIcon(button.Icon)
 				B.ReskinIconBorder(button.IconBorder, true, true)
+				B.LockTexCoords(button)
 				if button.SlotBackground then
 					button.SlotBackground:Hide()
 				end

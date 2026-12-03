@@ -20,6 +20,7 @@ local function reskinMerchantItem(item)
 	icon:SetInside()
 	button.bg = B.ReskinIcon(icon)
 	B.ReskinIconBorder(button.IconBorder)
+	B.LockTexCoords(button)
 	button.IconOverlay:SetInside()
 	button.IconOverlay2:SetInside()
 

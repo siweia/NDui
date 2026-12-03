@@ -46,9 +46,9 @@ local function ReskinBagSlot(bu)
 	bu:GetHighlightTexture():SetColorTexture(1, 1, 1, .25)
 	bu.searchOverlay:SetOutside()
 
-	bu.icon:SetTexCoord(unpack(DB.TexCoord))
-	bu.bg = B.CreateBDFrame(bu.icon, .25)
+	bu.bg = B.ReskinIcon(bu.icon)
 	B.ReskinIconBorder(bu.IconBorder)
+	B.LockTexCoords(bu)
 
 	local questTexture = bu.IconQuestTexture
 	if questTexture then

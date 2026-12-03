@@ -10,6 +10,7 @@ local function reskinFlyoutButton(button)
 		button:SetPushedTexture(0)
 		button:GetHighlightTexture():SetColorTexture(1, 1, 1, .25)
 		B.ReskinIconBorder(button.IconBorder, true)
+		B.LockTexCoords(button)
 
 		button.styled = true
 	end
@@ -74,6 +75,7 @@ local function reskinSlotButton(button)
 		end
 		resetButton(button)
 		hooksecurefunc(button, "Update", resetButton)
+		B.LockTexCoords(button)
 
 		button.styled = true
 	end
@@ -93,6 +95,7 @@ local function reskinQualityContainer(container)
 	button:SetHighlightTexture(0)
 	button.bg = B.ReskinIcon(button.Icon)
 	B.ReskinIconBorder(button.IconBorder, true)
+	B.LockTexCoords(button)
 	reskinArrowInput(container.EditBox)
 end
 
@@ -102,6 +105,7 @@ local function reskinProfessionForm(form)
 		button.CircleMask:Hide()
 		button.bg = B.ReskinIcon(button.Icon)
 		B.ReskinIconBorder(button.IconBorder, nil, true)
+		B.LockTexCoords(button)
 		local hl = button:GetHighlightTexture()
 		hl:SetColorTexture(1, 1, 1, .25)
 		hl:SetInside(button.bg)
@@ -163,6 +167,7 @@ local function reskinOutputButtons(self)
 				local icon = item:GetRegions()
 				item.bg = B.ReskinIcon(icon)
 				B.ReskinIconBorder(item.IconBorder, true)
+				B.LockTexCoords(item)
 				itemContainer.CritFrame:SetAlpha(0)
 				itemContainer.BorderFrame:Hide()
 				itemContainer.HighlightNameFrame:SetAlpha(0)
@@ -211,6 +216,20 @@ local function reskinRankBar(rankBar)
 	B.ReskinArrow(rankBar.ExpansionDropdownButton, "down")
 end
 
+local function updateHeader(header)
+	if not header.ButtonText then return end
+	if not header.styled then
+		B.StripTextures(header)
+		local bg = B.CreateBDFrame(header, .25)
+		bg:SetInside()
+		local hl = header:GetHighlightTexture()
+		hl:SetColorTexture(1, 1, 1, .25)
+		hl:SetInside(bg)
+
+		header.styled = true
+	end
+end
+
 C.themes["Blizzard_Professions"] = function()
 	local frame = ProfessionsFrame
 	local craftingPage = ProfessionsFrame.CraftingPage
@@ -247,6 +266,7 @@ C.themes["Blizzard_Professions"] = function()
 		if button then
 			button.bg = B.ReskinIcon(button.icon)
 			B.ReskinIconBorder(button.IconBorder)
+			B.LockTexCoords(button)
 			button:SetNormalTexture(0)
 			button:SetPushedTexture(0)
 		end
@@ -259,6 +279,9 @@ C.themes["Blizzard_Professions"] = function()
 	B.CreateBDFrame(recipeList, .25):SetInside()
 	B.ReskinEditBox(recipeList.SearchBox)
 	B.ReskinFilterButton(recipeList.FilterDropdown)
+	hooksecurefunc(recipeList.ScrollBox, "Update", function(self)
+		self:ForEachFrame(updateHeader)
+	end)
 
 	local form = craftingPage.SchematicForm
 	B.StripTextures(form)
@@ -398,6 +421,7 @@ C.themes["Blizzard_Professions"] = function()
 			B.StripTextures(button)
 			button.bg = B.ReskinIcon(button.Icon)
 			B.ReskinIconBorder(button.IconBorder, true, true)
+			B.LockTexCoords(button)
 		end
 		handleRewardButton(rewardsFrame.RewardItem1)
 		handleRewardButton(rewardsFrame.RewardItem2)

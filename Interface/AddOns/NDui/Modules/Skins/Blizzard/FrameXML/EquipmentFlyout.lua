@@ -12,6 +12,7 @@ tinsert(C.defaultThemes, function()
 		button:GetHighlightTexture():SetColorTexture(1, 1, 1, .25)
 		button.bg = B.ReskinIcon(button.icon)
 		B.ReskinIconBorder(button.IconBorder)
+		B.LockTexCoords(button)
 	end)
 
 	hooksecurefunc("EquipmentFlyout_DisplayButton", function(button)

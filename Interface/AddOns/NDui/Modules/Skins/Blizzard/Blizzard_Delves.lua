@@ -58,6 +58,7 @@ local function handleReward(rewardFrame)
 		rewardFrame.NameFrame:SetAlpha(0)
 		rewardFrame.bg = B.ReskinIcon(rewardFrame.Icon)
 		B.ReskinIconBorder(rewardFrame.IconBorder, true)
+		B.LockTexCoords(rewardFrame)
 	end
 end
 
