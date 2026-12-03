@@ -110,7 +110,6 @@ local function buildBNetTable(num)
 	for i = 1, num do
 		local accountInfo = C_BattleNet_GetFriendAccountInfo(i)
 		if accountInfo then
-			local accountName = accountInfo.accountName
 			local battleTag = accountInfo.battleTag
 			local isAFK = accountInfo.isAFK
 			local isDND = accountInfo.isDND
@@ -156,7 +155,7 @@ local function buildBNetTable(num)
 
 				if client == BNET_CLIENT_WOW and wowProjectID ~= WOW_PROJECT_ID then client = CLIENT_WOW_DIFF end
 
-				tinsert(bnetTable, {i, accountName, charName, factionName, client, status, class, level, infoText, note, broadcastText, broadcastTime})
+				tinsert(bnetTable, {i, accountInfo, charName, factionName, client, status, class, level, infoText, note, broadcastText, broadcastTime})
 			end
 		end
 	end
@@ -275,7 +274,7 @@ local function buttonOnClick(self, btn)
 						wipe(menuList[i])
 					end
 				end
-				menuList[1].text = DB.InfoColor..self.data[2]
+				menuList[1].text = DB.InfoColor..BNet_GetBNetAccountName(self.data[2])
 
 				local numGameAccounts = C_BattleNet_GetFriendNumGameAccounts(self.data[1])
 				if numGameAccounts > 0 then
@@ -302,6 +301,7 @@ local function buttonOnClick(self, btn)
 				end
 
 				if index == 2 then return end
+				menuList.accountInfo = self.data[2]
 				EasyMenu(menuList, B.EasyMenu, self, 0, 0, "MENU", 1)
 			else
 				InviteToGroup(self.data[1])
@@ -324,7 +324,7 @@ local function buttonOnClick(self, btn)
 		end
 	else
 		if self.isBNet then
-			ChatFrameUtil.SendBNetTell(self.data[2])
+			ChatFrameUtil.SendBNetTell(self.data[2].accountName)
 		else
 			ChatFrameUtil.SendTell(self.data[1], SELECTED_DOCK_FRAME)
 		end
@@ -339,7 +339,7 @@ local function buttonOnEnter(self)
 		GameTooltip:AddLine(L["BN"], 0,.6,1)
 		GameTooltip:AddLine(" ")
 
-		local index, accountName, _, _, _, _, _, _, _, note, broadcastText, broadcastTime = unpack(self.data)
+		local index, accountInfo, _, _, _, _, _, _, _, note, broadcastText, broadcastTime = unpack(self.data)
 		local numGameAccounts = C_BattleNet_GetFriendNumGameAccounts(index)
 		for i = 1, numGameAccounts do
 			local gameAccountInfo = C_BattleNet_GetFriendGameAccountInfo(index, i)
@@ -389,7 +389,7 @@ local function buttonOnEnter(self)
 						end
 					end)
 				end
-				GameTooltip:AddLine(format("|cffffffff%s%s", clientString, accountName))
+				GameTooltip:AddLine(format("|cffffffff%s%s", clientString, BNet_GetBNetAccountName(accountInfo)))
 				if gameText ~= "" then
 					GameTooltip:AddLine(format("%s%s", inactiveZone, gameText))
 				end
@@ -474,7 +474,7 @@ function info:FriendsPanel_UpdateButton(button)
 		button.data = friendTable[index]
 	else
 		local bnetIndex = index-onlineFriends
-		local _, accountName, charName, factionName, client, status, class, _, infoText = unpack(bnetTable[bnetIndex])
+		local _, accountInfo, charName, factionName, client, status, class, _, infoText = unpack(bnetTable[bnetIndex])
 
 		button.status:SetTexture(status)
 		local zoneColor = inactiveZone
@@ -484,7 +484,7 @@ function info:FriendsPanel_UpdateButton(button)
 			name = B.HexRGB(color)..charName
 			zoneColor = GetAreaText() == infoText and activeZone or inactiveZone
 		end
-		button.name:SetText(format("%s%s|r (%s|r)", DB.InfoColor, accountName, name))
+		button.name:SetText(format("%s%s|r (%s|r)", DB.InfoColor, BNet_GetBNetAccountName(accountInfo), name))
 		button.zone:SetText(format("%s%s", zoneColor, infoText))
 
 		if client == CLIENT_WOW_DIFF then
@@ -629,4 +629,28 @@ info.onMouseUp = function(_, btn)
 	if btn ~= "LeftButton" then return end
 	if infoFrame then infoFrame:Hide() end
 	ToggleFriendsFrame()
+end
+
+local function updateNameMasking()
+	updateRequest = false
+	if infoFrame and infoFrame:IsShown() then
+		info:onEnter()
+		if info.totalOnline == 0 then infoFrame:Hide() end
+		local owner = GameTooltip:GetOwner()
+		for _, button in ipairs(infoFrame.scrollFrame.buttons) do
+			if button == owner and GameTooltip:IsShown() then
+				buttonOnEnter(button)
+				break
+			end
+		end
+	end
+	if UIDROPDOWNMENU_OPEN_MENU == B.EasyMenu and B.EasyMenu.menuList == menuList then
+		menuList[1].text = DB.InfoColor..BNet_GetBNetAccountName(menuList.accountInfo)
+		UIDropDownMenu_SetButtonText(1, 1, menuList[1].text)
+		UIDropDownMenu_RefreshDropDownSize(DropDownList1)
+	end
+end
+
+for _, cvar in pairs({"battleTagNameMasking", "playerBattleTagNameMasking", "realIDNameMasking", "streamerNameMasking", "streamerMode"}) do
+	CVarCallbackRegistry:RegisterCallback(cvar, updateNameMasking)
 end
