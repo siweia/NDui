@@ -461,7 +461,7 @@ end
 
 function M:FasterMovieSkip()
 	MovieFrame.closeDialog = MovieFrame.CloseDialog
-	MovieFrame.closeDialog.confirmButton = MovieFrame.CloseDialog.ConfirmButton
+	MovieFrame.closeDialog.confirmButton = MovieFrame.CloseDialog.Buttons.ConfirmButton
 	CinematicFrame.closeDialog.confirmButton = CinematicFrameCloseDialogConfirmButton
 
 	MovieFrame:HookScript("OnKeyDown", skipOnKeyDown)
