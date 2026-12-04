@@ -42,6 +42,7 @@ CALLBACKS
 local _, ns = ...
 local B, C, L, DB = unpack(ns)
 local cargBags = ns.cargBags
+local bagStrings = cargBags.BagStrings
 
 local GetContainerNumFreeSlots = C_Container.GetContainerNumFreeSlots
 
@@ -98,7 +99,7 @@ local function GetNumFreeSlots(name)
 
 	if name == "Bag" then
 		local totalFree, freeSlots, bagFamily = 0
-		for _, bagID in ipairs(cargBags.BagStrings.normal) do -- reagent bag excluded
+		for _, bagID in ipairs(bagStrings.normal) do -- reagent bag excluded
 			freeSlots, bagFamily = GetContainerNumFreeSlots(bagID)
 			if bagFamily == 0 then
 				totalFree = totalFree + freeSlots
@@ -107,17 +108,17 @@ local function GetNumFreeSlots(name)
 		return totalFree
 	elseif name == "Bank" then
 		local numFreeSlots = 0
-		for _, bagID in ipairs(cargBags.BagStrings.bank) do
+		for _, bagID in ipairs(bagStrings.bank) do
 			numFreeSlots = numFreeSlots + GetContainerNumFreeSlots(bagID)
 		end
 		return numFreeSlots
 	elseif name == "Reagent" then
 		return GetContainerNumFreeSlots(-3)
 	elseif name == "BagReagent" then
-		return GetContainerNumFreeSlots(cargBags.BagStrings.reagentbag[1])
+		return GetContainerNumFreeSlots(bagStrings.reagentbag[1])
 	elseif name == "Account" then
 		local numFreeSlots = 0
-		for _, bagID in ipairs(cargBags.BagStrings.accountbank) do
+		for _, bagID in ipairs(bagStrings.accountbank) do
 			numFreeSlots = numFreeSlots + GetContainerNumFreeSlots(bagID)
 		end
 		return numFreeSlots

@@ -39,8 +39,9 @@ local bagStrings = cargBags.BagStrings
 	@return bags <table>
 ]]
 function cargBags:ParseBags(bags)
-	if not bags then return end
 	if(type(bags) == "table") then return bags end
+	if(type(bags) == "number") then return {bags} end
+	if(type(bags) ~= "string") then return end
 	if(bagStrings[bags]) then return bagStrings[bags] end
 	local min, max = bags:match("(%d+)-(%d+)")
 	if(min) then

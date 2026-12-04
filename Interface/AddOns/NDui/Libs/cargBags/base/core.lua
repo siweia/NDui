@@ -38,14 +38,6 @@ local bagStrings = {
 		Enum.BagIndex.Bag_3 or 3,
 		Enum.BagIndex.Bag_4 or 4,
 	},
-	bags = {
-		Enum.BagIndex.Backpack or 0,
-		Enum.BagIndex.Bag_1 or 1,
-		Enum.BagIndex.Bag_2 or 2,
-		Enum.BagIndex.Bag_3 or 3,
-		Enum.BagIndex.Bag_4 or 4,
-		Enum.BagIndex.ReagentBag or 5,
-	},
 	bank = {
 		Enum.BagIndex.CharacterBankTab_1 or 6,
 		Enum.BagIndex.CharacterBankTab_2 or 7,
@@ -62,6 +54,8 @@ local bagStrings = {
 		Enum.BagIndex.AccountBankTab_5 or 19,
 	},
 }
+bagStrings.bags = { unpack(bagStrings.normal) }
+table.insert(bagStrings.bags, bagStrings.reagentbag[1])
 cargBags.BagStrings = bagStrings
 
 if(global) then
