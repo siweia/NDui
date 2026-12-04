@@ -21,15 +21,11 @@ local _, ns = ...
 local cargBags = ns.cargBags
 
 local _G = _G
-local BANK_SLOTS = {
-	[Enum.BagIndex.CharacterBankTab_1 or 6 ] = true,
-	[Enum.BagIndex.CharacterBankTab_2 or 7 ] = true,
-	[Enum.BagIndex.CharacterBankTab_3 or 8 ] = true,
-	[Enum.BagIndex.CharacterBankTab_4 or 9 ] = true,
-	[Enum.BagIndex.CharacterBankTab_5 or 10 ] = true,
-	[Enum.BagIndex.CharacterBankTab_6 or 11 ] = true,
-}
-for _, bagID in ipairs(cargBags.AccountBankBags) do
+local BANK_SLOTS = {}
+for _, bagID in ipairs(cargBags.BagStrings.bank) do
+	BANK_SLOTS[bagID] = true
+end
+for _, bagID in ipairs(cargBags.BagStrings.accountbank) do
 	BANK_SLOTS[bagID] = true
 end
 

@@ -3,6 +3,7 @@ local B, C, L, DB = unpack(ns)
 
 local module = B:RegisterModule("Bags")
 local cargBags = ns.cargBags
+local bagStrings = cargBags.BagStrings
 local ipairs, strmatch, unpack, ceil = ipairs, string.match, unpack, math.ceil
 local C_NewItems_IsNewItem, C_NewItems_RemoveNewItem, C_Timer_After = C_NewItems.IsNewItem, C_NewItems.RemoveNewItem, C_Timer.After
 local C_AzeriteEmpoweredItem_IsAzeriteEmpoweredItemByID = C_AzeriteEmpoweredItem.IsAzeriteEmpoweredItemByID
@@ -20,7 +21,7 @@ local ACCOUNT_BANK_TYPE = Enum.BankType.Account or 2
 
 local sortCache = {}
 function module:ReverseSort()
-	for bag = 0, 4 do
+	for _, bag in ipairs(bagStrings.normal) do
 		local numSlots = GetContainerNumSlots(bag)
 		for slot = 1, numSlots do
 			local info = C_Container.GetContainerItemInfo(bag, slot)
@@ -39,7 +40,7 @@ function module:ReverseSort()
 end
 
 local function CheckForBagReagent(name)
-	return not (name == "BagReagent" and GetContainerNumSlots(5) == 0)
+	return not (name == "BagReagent" and GetContainerNumSlots(bagStrings.reagentbag[1]) == 0)
 end
 
 -- 分类滚动列表
@@ -556,26 +557,26 @@ function module:GetEmptySlot(name)
 	name = strmatch(name, "^(.-)Other$") or name
 
 	if name == "Bag" then
-		for bagID = 0, 4 do
+		for _, bagID in ipairs(bagStrings.normal) do
 			local slotID = module:GetContainerEmptySlot(bagID)
 			if slotID then
 				return bagID, slotID
 			end
 		end
 	elseif name == "Bank" then
-		for bagID = 6, 11 do
+		for _, bagID in ipairs(bagStrings.bank) do
 			local slotID = module:GetContainerEmptySlot(bagID)
 			if slotID then
 				return bagID, slotID
 			end
 		end
 	elseif name == "BagReagent" then
-		local slotID = module:GetContainerEmptySlot(5)
+		local slotID = module:GetContainerEmptySlot(bagStrings.reagentbag[1])
 		if slotID then
-			return 5, slotID
+			return bagStrings.reagentbag[1], slotID
 		end
 	elseif name == "Account" then
-		for _, bagID in ipairs(cargBags.AccountBankBags) do
+		for _, bagID in ipairs(bagStrings.accountbank) do
 			local slotID = module:GetContainerEmptySlot(bagID)
 			if slotID then
 				return bagID, slotID

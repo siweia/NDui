@@ -1,10 +1,18 @@
 local _, ns = ...
 local B, C, L, DB = unpack(ns)
 local module = B:GetModule("Bags")
-local accountBankBags = {}
-for _, bagID in ipairs(ns.cargBags.AccountBankBags) do
-	accountBankBags[bagID] = true
+local cargBags = ns.cargBags
+local bagStrings = cargBags.BagStrings
+local function makeBagSet(bags)
+	local result = {}
+	for _, bagID in ipairs(bags) do
+		result[bagID] = true
+	end
+	return result
 end
+local normalBags = makeBagSet(bagStrings.normal)
+local bankBags = makeBagSet(bagStrings.bank)
+local accountBags = makeBagSet(bagStrings.accountbank)
 
 local C_ToyBox_GetToyInfo = C_ToyBox.GetToyInfo
 local C_Item_IsAnimaItemByID = C_Item.IsAnimaItemByID
@@ -31,19 +39,19 @@ end
 
 -- Default filter
 local function isItemInBag(item)
-	return item.bagId >= 0 and item.bagId <= 4
+	return normalBags[item.bagId] == true
 end
 
 local function isItemInBagReagent(item)
-	return item.bagId == 5
+	return item.bagId == bagStrings.reagentbag[1]
 end
 
 local function isItemInBank(item)
-	return (item.bagId > 5 and item.bagId < 12)
+	return bankBags[item.bagId] == true
 end
 
 local function isItemInAccountBank(item)
-	return accountBankBags[item.bagId] == true
+	return accountBags[item.bagId] == true
 end
 
 local function isItemJunk(item)
@@ -166,7 +174,7 @@ local function isTradeGoods(item)
 end
 
 local function hasReagentBagEquipped()
-	return ContainerFrame_GetContainerNumSlots(5) > 0
+	return ContainerFrame_GetContainerNumSlots(bagStrings.reagentbag[1]) > 0
 end
 
 local function isQuestItem(item)

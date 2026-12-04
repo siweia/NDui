@@ -187,7 +187,7 @@ function Implementation:PrewarmItemButtons()
 	if not self.buttonClass or InCombatLockdown() then return end
 
 	local slots = 0
-	for bagID = 0, 5 do
+	for _, bagID in ipairs(cargBags.BagStrings.bags) do
 		slots = slots + GetContainerNumSlots(bagID)
 	end
 
@@ -454,17 +454,17 @@ function Implementation:UpdateBag(bagID)
 end
 
 local function ForEachBagToUpdate(impl, callback)
-	for bagID = 0, 5 do
+	for _, bagID in ipairs(cargBags.BagStrings.bags) do
 		callback(impl, bagID)
 	end
 
 	local bankType = impl:AtBank() and BankFrame.BankPanel.bankType
 	if bankType == Enum.BankType.Character then
-		for bagID = 6, 11 do
+		for _, bagID in ipairs(cargBags.BagStrings.bank) do
 			callback(impl, bagID)
 		end
 	elseif bankType == Enum.BankType.Account then
-		for _, bagID in ipairs(cargBags.AccountBankBags) do
+		for _, bagID in ipairs(cargBags.BagStrings.accountbank) do
 			callback(impl, bagID)
 		end
 	end

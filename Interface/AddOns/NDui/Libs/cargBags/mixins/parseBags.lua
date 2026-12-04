@@ -22,7 +22,7 @@ DESCRIPTION
 	Provides multiple easy ways to specify a range of bags to use within different contexts
 
 	:ParseBags(bags) accepts the following:
-		- a bag string, e.g. "backpack+bags"
+		- a bag string, e.g. "bags"
 		- an indexed table of bagIDs, e.g. { 0, 1, 2, 3, 4 }
 		- a string defining a range, e.g. "0-4"
 		- a single number, e.g. 0
@@ -31,25 +31,7 @@ DESCRIPTION
 local _, ns = ...
 local cargBags = ns.cargBags
 
-local bagStrings = {
-	["backpack"]		= { 0 },
-	["bags"]			= { 1, 2, 3, 4, 5 },
-	["backpack+bags"]	= { 0, 1, 2, 3, 4, 5 },
-	["bankframe"]		= { -1 },
-	["bankframe+bank"]	= { -1, 6, 7, 8, 9, 10, 11 },
-	["bankreagent"]		= { -3 },
-	["bank"]			= { 6, 7, 8, 9, 10, 11},
-	["keyring"]			= { -2 },
-	["accountbank"]		= cargBags.AccountBankBags,
-}
---[=[
--1 Character slots
-0-4 Backpack slots
-5 reagent slot
-6-11 Bank slots
-15-19 Account bank slots
-]=]
-cargBags.BagStrings = bagStrings
+local bagStrings = cargBags.BagStrings
 
 --[[!
 	Parses a range of bags and outputs a table of indexed bagIDs
