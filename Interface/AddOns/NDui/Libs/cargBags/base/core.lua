@@ -28,6 +28,13 @@ local global = C_AddOns.GetAddOnMetadata(parent, 'X-cargBags')
 local cargBags = CreateFrame("Button")
 
 ns.cargBags = cargBags
+cargBags.AccountBankBags = {
+	Enum.BagIndex.AccountBankTab_1 or 15,
+	Enum.BagIndex.AccountBankTab_2 or 16,
+	Enum.BagIndex.AccountBankTab_3 or 17,
+	Enum.BagIndex.AccountBankTab_4 or 18,
+	Enum.BagIndex.AccountBankTab_5 or 19,
+}
 if(global) then
 	_G[global] = cargBags
 end

@@ -575,7 +575,7 @@ function module:GetEmptySlot(name)
 			return 5, slotID
 		end
 	elseif name == "Account" then
-		for bagID = 12, 16 do
+		for _, bagID in ipairs(cargBags.AccountBankBags) do
 			local slotID = module:GetContainerEmptySlot(bagID)
 			if slotID then
 				return bagID, slotID

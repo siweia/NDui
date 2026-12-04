@@ -464,7 +464,7 @@ local function ForEachBagToUpdate(impl, callback)
 			callback(impl, bagID)
 		end
 	elseif bankType == Enum.BankType.Account then
-		for bagID = 12, 16 do
+		for _, bagID in ipairs(cargBags.AccountBankBags) do
 			callback(impl, bagID)
 		end
 	end

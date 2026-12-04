@@ -1,6 +1,10 @@
 local _, ns = ...
 local B, C, L, DB = unpack(ns)
 local module = B:GetModule("Bags")
+local accountBankBags = {}
+for _, bagID in ipairs(ns.cargBags.AccountBankBags) do
+	accountBankBags[bagID] = true
+end
 
 local C_ToyBox_GetToyInfo = C_ToyBox.GetToyInfo
 local C_Item_IsAnimaItemByID = C_Item.IsAnimaItemByID
@@ -39,7 +43,7 @@ local function isItemInBank(item)
 end
 
 local function isItemInAccountBank(item)
-	return item.bagId > 11 and item.bagId < 17
+	return accountBankBags[item.bagId] == true
 end
 
 local function isItemJunk(item)
