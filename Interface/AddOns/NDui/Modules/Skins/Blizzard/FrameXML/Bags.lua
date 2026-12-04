@@ -126,6 +126,7 @@ tinsert(C.defaultThemes, function()
 			B.ReskinClose(frame.CloseButton)
 
 			B.StripTextures(frame)
+			B.StripTextures(frame.NineSlice)
 			B.SetBD(frame)
 			frame.PortraitContainer:Hide()
 			if frame.Bg then frame.Bg:Hide() end
