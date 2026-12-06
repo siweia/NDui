@@ -16,6 +16,8 @@ tinsert(C.defaultThemes, function()
 	B.ReskinDropDown(overlayFrames[1])
 	B.StripTextures(overlayFrames[3], 3)
 	overlayFrames[3].ActiveTexture:SetTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Toggle")
+	overlayFrames[2]:GetRegions():SetAlpha(0)
+	B.ReskinArrow(overlayFrames[2], "down")
 	B.ReskinFilterReset(overlayFrames[2].ResetButton)
 
 	local sideToggle = WorldMapFrame.SidePanelToggle
