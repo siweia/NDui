@@ -2,16 +2,6 @@ local _, ns = ...
 local B, C, L, DB = unpack(ns)
 local r, g, b = DB.r, DB.g, DB.b
 
-local function resetIcon(icon, x1)
-	if x1 ~= .08 then
-		icon:SetTexCoord(.08, .92, .08, .92)
-	end
-end
-
-function B:ResetTexCoord(icon)
-	hooksecurefunc(icon, "SetTexCoord", resetIcon)
-end
-
 local function skinScrollBox(scrollBox, update)
 	hooksecurefunc(scrollBox, "Update", update)
 	update(scrollBox)

@@ -19,7 +19,6 @@ local function reskinMerchantItem(item)
 	hl:SetInside()
 
 	icon:SetInside()
-	B:ResetTexCoord(icon)
 	button.bg = B.ReskinIcon(icon)
 	B.ReskinIconBorder(button.IconBorder)
 	B.LockTexCoords(button)
