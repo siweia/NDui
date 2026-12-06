@@ -26,7 +26,7 @@ tinsert(C.defaultThemes, function()
 	-- match score
 	B.SetBD(PVPMatchScoreboard)
 	PVPMatchScoreboard:HookScript("OnShow", stripBorders)
-	--B.ReskinClose(PVPMatchScoreboard.CloseButton)
+	B.ReskinClose(PVPMatchScoreboard.ClosePanelButton)
 
 	local content = PVPMatchScoreboard.Content
 	local tabContainer = content.TabContainer
@@ -38,7 +38,7 @@ tinsert(C.defaultThemes, function()
 
 	B.StripTextures(tabContainer)
 	for i = 1, 3 do
-		B.StripTextures(tabContainer.TabGroup["Tab"..i]) -- ReskinTab might taint the score board
+		B.ReskinTab(tabContainer.TabGroup["Tab"..i]) -- needs review, ReskinTab might taint the score board
 	end
 
 	-- match results
