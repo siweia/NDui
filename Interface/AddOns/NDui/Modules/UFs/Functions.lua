@@ -763,12 +763,12 @@ function UF:CreateCastBar(self)
 	cb.Time = timer
 	cb.Text = name
 	cb.timeToHold = .5
-	cb.PostCastStart = UF.UpdateCastBarColor
+	cb.PostCastStart = UF.Castbar_Start
 	cb.PostCastInterruptible = UF.UpdateCastBarColor
 	cb.PostCastStop = UF.Castbar_FailedColor
 	cb.PostCastFail = UF.Castbar_FailedColor
 	cb.PostCastInterrupted = UF.Castbar_UpdateInterrupted
-	cb.PostCastGlobal = UF.ResumeCastbarTime -- GCD right after an interrupted cast must show its countdown again
+	cb.PostCastGlobal = UF.Castbar_Global
 	cb.CreatePip = UF.CreatePip
 	cb.PostUpdatePips = UF.PostUpdatePips
 
