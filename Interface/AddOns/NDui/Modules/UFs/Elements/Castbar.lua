@@ -105,10 +105,9 @@ function UF:Castbar_Start(unit, spellID, notInterruptible)
 	if unit ~= "player" then return end
 
 	self.channelTicks = self.channelTicks or {}
-	local _, _, _, _, _, _, _, channelSpellID = UnitChannelInfo(unit)
 	local numTicks = 0
-	if not B:IsSecretValue(channelSpellID) and channelSpellID then
-		numTicks = channelingTicks[channelSpellID] or 0
+	if not B:IsSecretValue(spellID) and spellID then
+		numTicks = channelingTicks[spellID] or 0
 	end
 	B:CreateAndUpdateBarTicks(self, self.channelTicks, numTicks)
 end
