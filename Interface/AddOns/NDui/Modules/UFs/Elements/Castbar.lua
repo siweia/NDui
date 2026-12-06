@@ -2,6 +2,51 @@ local _, ns = ...
 local B, C, L, DB = unpack(ns)
 local UF = B:GetModule("UnitFrames")
 
+-- Tick counts for the player channel spells previously supported by the castbar.
+local channelingTicks = {
+	[740] = 4,		-- 宁静
+	[755] = 5,		-- 生命通道
+	[5143] = 4, 	-- 奥术飞弹
+	[12051] = 6, 	-- 唤醒
+	[15407] = 6,	-- 精神鞭笞
+	[47757] = 3,	-- 苦修
+	[47758] = 3,	-- 苦修
+	[48045] = 6,	-- 精神灼烧
+	[64843] = 4,	-- 神圣赞美诗
+	[120360] = 15,	-- 弹幕射击
+	[198013] = 10,	-- 眼棱
+	[198590] = 5,	-- 吸取灵魂
+	[205021] = 5,	-- 冰霜射线
+	[205065] = 6,	-- 虚空洪流
+	[206931] = 3,	-- 饮血者
+	[212084] = 10,	-- 邪能毁灭
+	[234153] = 5,	-- 吸取生命
+	[257044] = 7,	-- 急速射击
+	[291944] = 6,	-- 再生，赞达拉巨魔
+	[314791] = 4,	-- 变易幻能
+	[324631] = 8,	-- 血肉铸造，盟约
+	[356995] = 3,	-- 裂解，龙希尔
+}
+
+function UF:Castbar_Start(unit, spellID, notInterruptible)
+	UF.UpdateCastBarColor(self, unit, spellID, notInterruptible)
+	if unit ~= "player" then return end
+	local count = 0
+	if not B:IsSecretValue(spellID) and spellID then
+		count = channelingTicks[spellID] or 0
+	end
+	B:CreateAndUpdateBarTicks(self, self.castTicks, count)
+end
+
+function UF:ClearChannelTicks()
+	B:CreateAndUpdateBarTicks(self, self.castTicks, 0)
+end
+
+function UF:Castbar_Global()
+	UF.ResumeCastbarTime(self)
+	UF.ClearChannelTicks(self)
+end
+
 local castTimeFormatter = C_StringUtil.CreateSecondsFormatter()
 castTimeFormatter:SetDefaultAbbreviation(Enum.SecondsFormatterAbbreviation.OneLetter)
 -- Minutes interval keeps the "elapsed | total" pair compact and symmetric on long
@@ -104,6 +149,7 @@ function UF:UpdateCastBarColor(unit, spellID, notInterruptible)
 end
 
 function UF:Castbar_FailedColor(unit)
+	UF.ClearChannelTicks(self)
 	self:SetStatusBarColor(1, .1, 0)
 	-- Cast ended (failed, interrupted or finished): stop the countdown so the held
 	-- bar shows a frozen/blank timer instead of keeping on counting through timeToHold.
@@ -111,6 +157,7 @@ function UF:Castbar_FailedColor(unit)
 end
 
 function UF:Castbar_UpdateInterrupted(unit, spellID, interruptedBy)
+	UF.ClearChannelTicks(self)
 	self:SetStatusBarColor(1, .1, 0)
 	UF.StopCastbarTime(self)
 
