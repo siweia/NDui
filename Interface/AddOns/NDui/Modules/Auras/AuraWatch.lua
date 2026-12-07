@@ -4,7 +4,7 @@ local A = B:GetModule("Auras")
 local G = B:GetModule("GUI")
 
 local Cooldown = B:GetModule("Cooldown")
-local SPACING = 5
+local DEFAULT_SPACING = 5
 local MAX_SPELLS = 8
 local COOLDOWN_TYPE = 3
 local directions = {
@@ -14,7 +14,8 @@ local directions = {
 	{anchor = "TOPLEFT", x = 0, y = -1},
 }
 A.watchDirections = directions
-A.watchSpacing = SPACING
+A.watchDefaultSpacing = DEFAULT_SPACING
+A.watchMaxSpacing = 30
 A.watchLimit = MAX_SPELLS
 local COUNT_FORMATTER = C_StringUtil.CreateNumericRuleFormatter()
 COUNT_FORMATTER:SetBreakpoints({
@@ -79,7 +80,7 @@ end
 local function NewGroup(key, index)
 	return {
 		key = key, name = format(L["AuraWatch Group Name"], index), unit = 1,
-		kind = 1, mine = false, direction = 2, size = 32, fontSize = 16, spells = "",
+		kind = 1, mine = false, direction = 2, size = 32, fontSize = 16, spacing = DEFAULT_SPACING, spells = "",
 	}
 end
 
@@ -117,7 +118,10 @@ function A:GetAuraWatchGroups()
 	end
 
 	local ordered = {}
-	for _, group in pairs(groups) do ordered[#ordered + 1] = group end
+	for _, group in pairs(groups) do
+		group.spacing = group.spacing or DEFAULT_SPACING
+		ordered[#ordered + 1] = group
+	end
 	table.sort(ordered, function(a, b)
 		local left, right = tonumber(a.key:match("^Custom(%d+)$")), tonumber(b.key:match("^Custom(%d+)$"))
 		if left and right then return left < right end
@@ -231,6 +235,7 @@ local function CreateWatchGroup(group, index, spellIDs)
 	local name = "NDuiAuraWatch"..group.key
 	local direction = directions[group.direction]
 	local size = group.size
+	local spacing = group.spacing
 	local holder = CreateFrame("Frame", name, A.watchDisplay)
 	holder:SetSize(size, size)
 	local position = A:GetAuraWatchPosition(group, index)
@@ -242,7 +247,7 @@ local function CreateWatchGroup(group, index, spellIDs)
 		for i, id in ipairs(spellIDs) do
 			local spellID = tonumber(id)
 			local button = CreateFrame("Frame", nil, holder)
-			local offset = (i - 1) * (size + SPACING)
+			local offset = (i - 1) * (size + spacing)
 			button:SetPoint(direction.anchor, holder, direction.anchor, direction.x * offset, direction.y * offset)
 			local cooldown = CreateWatchButton(button, group, A:GetAuraWatchRule(group.key, spellID))
 			button.Icon:SetTexture(C_Spell.GetSpellTexture(spellID) or 134400)
@@ -268,7 +273,7 @@ local function CreateWatchGroup(group, index, spellIDs)
 		direction.y > 0 and AnchorUtil.FlowDirection.Up or AnchorUtil.FlowDirection.Down
 	)
 	container:SetFlowLayoutPadding(0, 0, 0, 0)
-	container:SetFlowLayoutMaximumLineSize(#spellIDs * (size + SPACING) - SPACING)
+	container:SetFlowLayoutMaximumLineSize(#spellIDs * (size + spacing) - spacing)
 
 	local filter = filters[group.kind]
 	if group.mine then filter = filter.."|PLAYER" end
@@ -279,7 +284,7 @@ local function CreateWatchGroup(group, index, spellIDs)
 			maxFrameCount = 1,
 			initializeFrame = function(button) CreateWatchButton(button, group, appearance, true) end,
 			candidateFilters = {includeSpellIDs = {[spellID] = true}},
-			layout = {layoutIndex = i, elementWidth = size, elementHeight = size, groupSpacing = SPACING},
+			layout = {layoutIndex = i, elementWidth = size, elementHeight = size, groupSpacing = spacing},
 		})
 	end
 	container:SetUnit(units[group.unit])

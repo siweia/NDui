@@ -399,7 +399,8 @@ function G:ExportGUIData()
 		if KEY == "AuraWatchGroups" then
 			for key, group in pairs(VALUE) do
 				text = text..";"..table.concat({"AuraWatchGroup", key, group.unit, group.kind,
-					tostring(group.mine), group.direction, group.size, group.fontSize, B:Encode(group.name), group.spells}, ":")
+					tostring(group.mine), group.direction, group.size, group.fontSize, B:Encode(group.name),
+					group.spells, group.spacing}, ":")
 			end
 		elseif KEY == "AuraWatchRules" then
 			for group, rules in pairs(VALUE) do
@@ -519,7 +520,7 @@ local function reloadDefaultSettings()
 	C.db["BFA"] = true -- don't empty data on next loading
 end
 
-local function importAuraWatchGroup(key, unit, kind, mine, direction, size, fontSize, name, spells)
+local function importAuraWatchGroup(key, unit, kind, mine, direction, size, fontSize, name, spells, spacing)
 	local A = B:GetModule("Auras")
 	if not A:IsAuraWatchGroupKey(key) or not name or not B:IsBase64(name) then return end
 	unit, kind, direction = tonumber(unit), tonumber(kind), tonumber(direction)
@@ -528,12 +529,16 @@ local function importAuraWatchGroup(key, unit, kind, mine, direction, size, font
 	if not kind or kind % 1 ~= 0 or kind < 1 or kind > 3 or not A.watchDirections[direction] then return end
 	if not size or size % 1 ~= 0 or size < 16 or size > 60 then return end
 	if not fontSize or fontSize % 1 ~= 0 or fontSize < 8 or fontSize > 40 then return end
+	spacing = tonumber(spacing)
+	if not spacing or spacing % 1 ~= 0 or spacing < 0 or spacing > A.watchMaxSpacing then
+		spacing = A.watchDefaultSpacing
+	end
 	local _, normalized, ordered = A:ParseAuraWatchSpells(spells or "")
 	if not ordered or #ordered > A.watchLimit then return end
 	local decoded = B:Decode(name)
 	if decoded == "" or #decoded > 240 then return end
 	C.db.AuraWatchGroups[key] = {key = key, unit = unit, kind = kind, mine = mine == "true",
-		direction = direction, size = size, fontSize = fontSize, name = decoded, spells = normalized}
+		direction = direction, size = size, fontSize = fontSize, spacing = spacing, name = decoded, spells = normalized}
 end
 
 local function importAuraWatchStyle(groupKey, spell, glow, label)

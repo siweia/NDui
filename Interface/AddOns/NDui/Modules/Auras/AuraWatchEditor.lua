@@ -131,6 +131,7 @@ local function OpenGroupMenu(button, group)
 		SelectGroupField(menu, L["GrowthDirection"], group, "direction",
 			{L["LEFT"], L["RIGHT"], L["TOP"], L["BOTTOM"]})
 		AddSlider(menu, L["Auras Size"], group, "size", 16, 60)
+		AddSlider(menu, L["Spacing"], group, "spacing", 0, A.watchMaxSpacing)
 		AddSlider(menu, L["CDFontSize"], group, "fontSize", 8, 40)
 		menu:CreateDivider()
 		menu:CreateButton(GREEN_FONT_COLOR:WrapTextInColorCode(L["AuraWatch New Group"]), function()
@@ -149,7 +150,7 @@ local function ShowSpellTooltip(icon)
 	GameTooltip:Show()
 end
 
-local function HideSpellTooltip(icon)
+local function HideTooltip(icon)
 	if GameTooltip:IsOwned(icon) then GameTooltip:Hide() end
 end
 
@@ -191,18 +192,18 @@ local function CreateView()
 	view:SetMovable(true)
 	view:SetClampedToScreen(true)
 	view.icons = {}
-	view.plus = B.CreateButton(view, 32, 32, "+", 24)
-	view.plus:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-	view.plus:RegisterForDrag("LeftButton")
-	view.plus:SetScript("OnClick", function(self, button)
+	view.gear = B.CreateGear(view)
+	view.gear:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	view.gear:RegisterForDrag("LeftButton")
+	view.gear:SetScript("OnClick", function(self, button)
 		if button == "RightButton" then
 			OpenGroupMenu(self, view.group)
 		else
 			AddSpells(view.group)
 		end
 	end)
-	view.plus:SetScript("OnDragStart", function() view:StartMoving() end)
-	view.plus:SetScript("OnDragStop", function()
+	view.gear:SetScript("OnDragStart", function() view:StartMoving() end)
+	view.gear:SetScript("OnDragStop", function()
 		view:StopMovingOrSizing()
 		local point, _, relative, x, y = view:GetPoint()
 		local position = {point, "UIParent", relative, B:Round(x), B:Round(y)}
@@ -210,8 +211,14 @@ local function CreateView()
 		view:ClearAllPoints()
 		view:SetPoint(unpack(position))
 	end)
-	view.title = B.CreateFS(view.plus, 12, "", "system", "BOTTOM", 0, 3)
-	B.AddTooltip(view.plus, "ANCHOR_RIGHT", L["AuraWatch Plus Tip"], "info", true)
+	view.gear:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		GameTooltip:SetText(view.group.name, 1, .8, 0)
+		GameTooltip:AddLine(L["AuraWatch Gear Tip"], .6, .8, 1, true)
+		GameTooltip:Show()
+	end)
+	view.gear:SetScript("OnLeave", HideTooltip)
+	view.gear:SetScript("OnHide", HideTooltip)
 	return view
 end
 
@@ -228,11 +235,11 @@ RefreshEditor = function()
 		local position = C.db.Mover["NDuiAuraWatch"..group.key] or A:GetAuraWatchPosition(group, index)
 		view:SetPoint(unpack(position))
 
-		local step = size + A.watchSpacing
-		view.plus:SetSize(size, size)
-		view.plus:ClearAllPoints()
-		view.plus:SetPoint(direction.anchor, view, direction.anchor, -direction.x * step, -direction.y * step)
-		view.title:SetText(group.name)
+		local step = size + group.spacing
+		local gearOffset = size + A.watchDefaultSpacing
+		view.gear:SetSize(size, size)
+		view.gear:ClearAllPoints()
+		view.gear:SetPoint(direction.anchor, view, direction.anchor, -direction.x * gearOffset, -direction.y * gearOffset)
 		local _, _, ids = A:ParseAuraWatchSpells(group.spells)
 		ids = ids or {}
 		for i, id in ipairs(ids) do
@@ -247,8 +254,8 @@ RefreshEditor = function()
 				icon.timer = B.CreateFS(icon, 16, "12", false, "CENTER", 0, 0)
 				icon:SetScript("OnClick", OpenSpellMenu)
 				icon:HookScript("OnEnter", ShowSpellTooltip)
-				icon:HookScript("OnLeave", HideSpellTooltip)
-				icon:HookScript("OnHide", HideSpellTooltip)
+				icon:HookScript("OnLeave", HideTooltip)
+				icon:HookScript("OnHide", HideTooltip)
 				view.icons[i] = icon
 			end
 			icon.group, icon.spellID = group, tonumber(id)
