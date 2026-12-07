@@ -166,19 +166,43 @@ function A:SaveAuraWatchRule(groupKey, spellID, rule)
 	rules[groupKey][spellID] = rule
 end
 
-local function InitializeGlow(button)
-	local glow = button:CreateTexture(nil, "ARTWORK", nil, 1)
-	glow:SetAllPoints(button.Icon)
-	glow:SetColorTexture(1, .8, 0, .3)
-	glow:SetAlpha(0)
+local function CreateGlowAnimation(button)
+	local glow = button:CreateTexture(nil, "OVERLAY")
+	glow:SetAtlas("UI-HUD-RotationHelper-ProcAltGlow")
+	glow:SetPoint("TOPLEFT", button, "TOPLEFT", -4, 4)
+	glow:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", 4, -4)
 
 	local group = glow:CreateAnimationGroup()
 	group:SetLooping("BOUNCE")
 	local pulse = group:CreateAnimation("Alpha")
-	pulse:SetFromAlpha(0)
+	pulse:SetFromAlpha(.45)
 	pulse:SetToAlpha(1)
 	pulse:SetDuration(.6)
-	button:AddAuraShownAnimation(group)
+	pulse:SetSmoothing("IN_OUT")
+	return glow, group
+end
+
+function A:SetAuraWatchGlow(button, enabled)
+	local glow = button.watchGlow
+	if not glow then
+		if not enabled then return end
+		local animation
+		glow, animation = CreateGlowAnimation(button)
+		glow.animation = animation
+		button.watchGlow = glow
+		button:HookScript("OnShow", function()
+			if glow:IsShown() then animation:Play() end
+		end)
+		button:HookScript("OnHide", function() animation:Stop() end)
+	end
+
+	glow:SetShown(enabled)
+	local animation = glow.animation
+	if enabled and button:IsVisible() then
+		if not animation:IsPlaying() then animation:Play() end
+	else
+		animation:Stop()
+	end
 end
 
 local function CreateWatchButton(button, group, appearance, isAura)
@@ -221,12 +245,15 @@ local function CreateWatchButton(button, group, appearance, isAura)
 	highlight:SetAllPoints(icon)
 	highlight:SetColorTexture(1, 1, 1, .25)
 	if isAura then
-		if appearance.glow then InitializeGlow(button) end
+		if appearance.glow then
+			local _, animation = CreateGlowAnimation(button)
+			button:AddAuraShownAnimation(animation)
+		end
 		button:SetIcon(icon)
 		button:SetDurationCooldown(cooldown)
 		button:SetApplicationCount(count, {formatter = COUNT_FORMATTER})
 	elseif appearance.glow then
-		B.ShowOverlayGlow(button)
+		A:SetAuraWatchGlow(button, true)
 	end
 	return cooldown
 end

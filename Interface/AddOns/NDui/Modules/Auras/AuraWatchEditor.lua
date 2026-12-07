@@ -69,11 +69,34 @@ local function AddSpells(group)
 	end)
 end
 
+local function CreateValueButton(menu, label, getValue)
+	local function GetText()
+		return format("%s (%s)", label, tostring(getValue()))
+	end
+
+	local entry = menu:CreateButton(GetText())
+	local fontString
+	local function UpdateValue()
+		local text = GetText()
+		MenuUtil.SetElementText(entry, text)
+		if fontString then fontString:SetTextToFit(text) end
+	end
+	entry:AddInitializer(function(frame)
+		fontString = frame.fontString
+		UpdateValue()
+	end)
+	entry:AddResetter(function() fontString = nil end)
+	return entry, UpdateValue
+end
+
 local function SelectGroupField(menu, label, group, key, options)
-	local submenu = menu:CreateButton(label)
+	local submenu, update = CreateValueButton(menu, label, function()
+		return options[group[key]]
+	end)
 	for value, text in ipairs(options) do
 		submenu:CreateRadio(text, function(index) return group[key] == index end, function(index)
 			group[key] = index
+			update()
 			RefreshEditor()
 		end, value)
 	end
@@ -124,9 +147,18 @@ local function OpenGroupMenu(button, group)
 		SelectGroupField(menu, L["AuraWatch Aura Type"], group, "kind",
 			{L["AuraWatch Buff"], L["AuraWatch Debuff"], L["AuraWatch Cooldown"]})
 		if group.kind ~= 3 then
-			local source = menu:CreateButton(L["AuraWatch Source"])
-			source:CreateRadio(ALL, function() return not group.mine end, function() group.mine = false end)
-			source:CreateRadio(L["AuraWatch Mine"], function() return group.mine end, function() group.mine = true end)
+			local mine = L["AuraWatch Mine"]
+			local source, update = CreateValueButton(menu, L["AuraWatch Source"], function()
+				return group.mine and mine or ALL
+			end)
+			source:CreateRadio(ALL, function() return not group.mine end, function()
+				group.mine = false
+				update()
+			end)
+			source:CreateRadio(mine, function() return group.mine end, function()
+				group.mine = true
+				update()
+			end)
 		end
 		SelectGroupField(menu, L["GrowthDirection"], group, "direction",
 			{L["LEFT"], L["RIGHT"], L["TOP"], L["BOTTOM"]})
@@ -159,7 +191,7 @@ local function OpenSpellMenu(button)
 	local style = A:GetAuraWatchRule(group.key, spellID)
 	MenuUtil.CreateContextMenu(button, function(_, menu)
 		menu:CreateTitle(C_Spell.GetSpellName(spellID) or tostring(spellID))
-		menu:CreateCheckbox(L["Highlight"], function() return style.glow end, function()
+		menu:CreateCheckbox(L["AuraWatch Highlight"], function() return style.glow end, function()
 			style.glow = not style.glow
 			A:SaveAuraWatchRule(group.key, spellID, style)
 			RefreshEditor()
@@ -192,18 +224,26 @@ local function CreateView()
 	view:SetMovable(true)
 	view:SetClampedToScreen(true)
 	view.icons = {}
-	view.gear = B.CreateGear(view)
-	view.gear:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-	view.gear:RegisterForDrag("LeftButton")
-	view.gear:SetScript("OnClick", function(self, button)
+	view.addButton = B.CreateButton(view, 32, 32, "")
+	local horizontal = view.addButton:CreateTexture(nil, "ARTWORK")
+	horizontal:SetColorTexture(DB.r, DB.g, DB.b, 1)
+	horizontal:SetPoint("CENTER")
+	view.addButton.horizontal = horizontal
+	local vertical = view.addButton:CreateTexture(nil, "ARTWORK")
+	vertical:SetColorTexture(DB.r, DB.g, DB.b, 1)
+	vertical:SetPoint("CENTER")
+	view.addButton.vertical = vertical
+	view.addButton:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	view.addButton:RegisterForDrag("LeftButton")
+	view.addButton:SetScript("OnClick", function(self, button)
 		if button == "RightButton" then
 			OpenGroupMenu(self, view.group)
 		else
 			AddSpells(view.group)
 		end
 	end)
-	view.gear:SetScript("OnDragStart", function() view:StartMoving() end)
-	view.gear:SetScript("OnDragStop", function()
+	view.addButton:SetScript("OnDragStart", function() view:StartMoving() end)
+	view.addButton:SetScript("OnDragStop", function()
 		view:StopMovingOrSizing()
 		local point, _, relative, x, y = view:GetPoint()
 		local position = {point, "UIParent", relative, B:Round(x), B:Round(y)}
@@ -211,14 +251,14 @@ local function CreateView()
 		view:ClearAllPoints()
 		view:SetPoint(unpack(position))
 	end)
-	view.gear:SetScript("OnEnter", function(self)
+	view.addButton:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 		GameTooltip:SetText(view.group.name, 1, .8, 0)
-		GameTooltip:AddLine(L["AuraWatch Gear Tip"], .6, .8, 1, true)
+		GameTooltip:AddLine(L["AuraWatch Add Button Tip"], .6, .8, 1, true)
 		GameTooltip:Show()
 	end)
-	view.gear:SetScript("OnLeave", HideTooltip)
-	view.gear:SetScript("OnHide", HideTooltip)
+	view.addButton:SetScript("OnLeave", HideTooltip)
+	view.addButton:SetScript("OnHide", HideTooltip)
 	return view
 end
 
@@ -236,10 +276,14 @@ RefreshEditor = function()
 		view:SetPoint(unpack(position))
 
 		local step = size + group.spacing
-		local gearOffset = size + A.watchDefaultSpacing
-		view.gear:SetSize(size, size)
-		view.gear:ClearAllPoints()
-		view.gear:SetPoint(direction.anchor, view, direction.anchor, -direction.x * gearOffset, -direction.y * gearOffset)
+		local buttonOffset = size + A.watchDefaultSpacing
+		view.addButton:SetSize(size, size)
+		local length = B:Round(size * .55)
+		local thickness = math.max(2, B:Round(size * .14))
+		view.addButton.horizontal:SetSize(length, thickness)
+		view.addButton.vertical:SetSize(thickness, length)
+		view.addButton:ClearAllPoints()
+		view.addButton:SetPoint(direction.anchor, view, direction.anchor, -direction.x * buttonOffset, -direction.y * buttonOffset)
 		local _, _, ids = A:ParseAuraWatchSpells(group.spells)
 		ids = ids or {}
 		for i, id in ipairs(ids) do
@@ -269,7 +313,7 @@ RefreshEditor = function()
 			B.SetFontSize(icon.timer, group.fontSize)
 			icon.timer:SetShown(i == 1)
 			icon:Show()
-			if style.glow then B.ShowOverlayGlow(icon) else B.HideOverlayGlow(icon) end
+			A:SetAuraWatchGlow(icon, style.glow)
 		end
 		for i = #ids + 1, #view.icons do view.icons[i]:Hide() end
 		view:Show()
