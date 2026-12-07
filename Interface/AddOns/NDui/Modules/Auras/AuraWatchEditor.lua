@@ -1,0 +1,268 @@
+local _, ns = ...
+local B, C, L, DB = unpack(ns)
+local A = B:GetModule("Auras")
+
+local editor
+local views = {}
+local RefreshEditor
+local WATCH_INPUT = "NDUI_AURAWATCH_INPUT"
+
+StaticPopupDialogs[WATCH_INPUT] = {
+	text = "%s",
+	button1 = OKAY,
+	button2 = CANCEL,
+	hasEditBox = true,
+	editBoxWidth = 270,
+	whileDead = true,
+	timeout = 0,
+	hideOnEscape = true,
+	OnShow = function(self, input)
+		self.EditBox:SetMaxLetters(input.limit)
+		self.EditBox:SetText(input.value or "")
+		self.EditBox:HighlightText()
+		self.EditBox:SetFocus()
+	end,
+	OnAccept = function(self, input)
+		if editor:IsShown() then input.save(self.EditBox:GetText()) end
+	end,
+	enterClicksFirstButton = true,
+}
+
+local function OpenInput(title, value, limit, save)
+	StaticPopup_Show(WATCH_INPUT, title, nil, {value = value, limit = limit, save = save})
+end
+
+local function AddSpells(group)
+	OpenInput(L["AuraWatch Add Spells"], "", 255, function(text)
+		local _, _, added = A:ParseAuraWatchSpells(text)
+		if not added or #added == 0 then
+			UIErrorsFrame:AddMessage(L["AuraWatch Invalid IDs"])
+			return
+		end
+		local _, _, merged = A:ParseAuraWatchSpells(group.spells..","..table.concat(added, ","))
+		if not merged or #merged > A.watchLimit then
+			UIErrorsFrame:AddMessage(L["AuraWatch Spell Limit"])
+			return
+		end
+		group.spells = table.concat(merged, ",")
+		RefreshEditor()
+	end)
+end
+
+local function SelectGroupField(menu, label, group, key, options)
+	local submenu = menu:CreateButton(label)
+	for value, text in ipairs(options) do
+		submenu:CreateRadio(text, function(index) return group[key] == index end, function(index)
+			group[key] = index
+			RefreshEditor()
+		end, value)
+	end
+end
+
+local function SetNumber(menu, label, group, key, low, high)
+	menu:CreateButton(label.." ("..group[key]..")", function()
+		OpenInput(label, tostring(group[key]), 3, function(text)
+			local value = tonumber(text)
+			if not value or value % 1 ~= 0 or value < low or value > high then
+				UIErrorsFrame:AddMessage(format(L["AuraWatch Range"], low, high))
+				return
+			end
+			group[key] = value
+			RefreshEditor()
+		end)
+	end)
+end
+
+local function OpenGroupMenu(button, group)
+	MenuUtil.CreateContextMenu(button, function(_, menu)
+		menu:CreateTitle(group.name)
+		menu:CreateButton(L["AuraWatch Rename"], function()
+			OpenInput(L["AuraWatch Rename"], group.name, 60, function(text)
+				text = strtrim(text)
+				if text ~= "" then
+					group.name = text
+					RefreshEditor()
+				end
+			end)
+		end)
+		if group.kind ~= 3 then
+			SelectGroupField(menu, L["AuraWatch Unit"], group, "unit", {PLAYER, TARGET, L["AuraWatch Focus Unit"], PET})
+		end
+		SelectGroupField(menu, L["AuraWatch Aura Type"], group, "kind",
+			{L["AuraWatch Buff"], L["AuraWatch Debuff"], L["AuraWatch Cooldown"]})
+		if group.kind ~= 3 then
+			local source = menu:CreateButton(L["AuraWatch Source"])
+			source:CreateRadio(ALL, function() return not group.mine end, function() group.mine = false end)
+			source:CreateRadio(L["AuraWatch Mine"], function() return group.mine end, function() group.mine = true end)
+		end
+		SelectGroupField(menu, L["GrowthDirection"], group, "direction",
+			{L["LEFT"], L["RIGHT"], L["TOP"], L["BOTTOM"]})
+		SetNumber(menu, L["Auras Size"], group, "size", 16, 60)
+		SetNumber(menu, L["CDFontSize"], group, "fontSize", 8, 40)
+		menu:CreateDivider()
+		menu:CreateButton(L["AuraWatch New Group"], function()
+			A:NewAuraWatchGroup()
+			RefreshEditor()
+		end)
+		-- Empty groups can be discarded without losing any configured spells.
+		if group.spells == "" then
+			menu:CreateButton(L["AuraWatch Remove Group"], function()
+				C.db.AuraWatchGroups[group.key] = nil
+				C.db.AuraWatchRules[group.key] = nil
+				C.db.Mover["NDuiAuraWatch"..group.key] = nil
+				if not next(C.db.AuraWatchGroups) then A:NewAuraWatchGroup() end
+				RefreshEditor()
+			end)
+		end
+	end)
+end
+
+local function OpenSpellMenu(button)
+	local group, spellID = button.group, button.spellID
+	local style = A:GetAuraWatchRule(group.key, spellID)
+	MenuUtil.CreateContextMenu(button, function(_, menu)
+		menu:CreateTitle(C_Spell.GetSpellName(spellID) or tostring(spellID))
+		menu:CreateCheckbox(L["Highlight"], function() return style.glow end, function()
+			style.glow = not style.glow
+			A:SaveAuraWatchRule(group.key, spellID, style)
+			RefreshEditor()
+		end)
+		menu:CreateButton(L["AuraWatch Label"], function()
+			OpenInput(L["AuraWatch Label"], style.text, 60, function(text)
+				style.text = text
+				A:SaveAuraWatchRule(group.key, spellID, style)
+				RefreshEditor()
+			end)
+		end)
+		menu:CreateButton(L["AuraWatch Remove Spell"], function()
+			local _, _, ids = A:ParseAuraWatchSpells(group.spells)
+			for index, id in ipairs(ids) do
+				if tonumber(id) == spellID then
+					table.remove(ids, index)
+					break
+				end
+			end
+			group.spells = table.concat(ids, ",")
+			local rules = C.db.AuraWatchRules[group.key]
+			if rules then rules[spellID] = nil end
+			RefreshEditor()
+		end)
+	end)
+end
+
+local function CreateView()
+	local view = CreateFrame("Frame", nil, editor)
+	view:SetMovable(true)
+	view:SetClampedToScreen(true)
+	view.icons = {}
+	view.plus = B.CreateButton(view, 32, 32, "+", 24)
+	view.plus:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	view.plus:RegisterForDrag("LeftButton")
+	view.plus:SetScript("OnClick", function(self, button)
+		if button == "RightButton" then
+			OpenGroupMenu(self, view.group)
+		else
+			AddSpells(view.group)
+		end
+	end)
+	view.plus:SetScript("OnDragStart", function() view:StartMoving() end)
+	view.plus:SetScript("OnDragStop", function()
+		view:StopMovingOrSizing()
+		local point, _, relative, x, y = view:GetPoint()
+		local position = {point, "UIParent", relative, B:Round(x), B:Round(y)}
+		C.db.Mover["NDuiAuraWatch"..view.group.key] = position
+		view:ClearAllPoints()
+		view:SetPoint(unpack(position))
+	end)
+	view.title = B.CreateFS(view.plus, 12, "", "system", "BOTTOM", 0, 3)
+	B.AddTooltip(view.plus, "ANCHOR_RIGHT", L["AuraWatch Plus Tip"], "info", true)
+	return view
+end
+
+RefreshEditor = function()
+	local groups = A:GetAuraWatchGroups()
+	for index, group in ipairs(groups) do
+		local view = views[index] or CreateView()
+		views[index] = view
+		view.group = group
+		local size = group.size
+		local direction = A.watchDirections[group.direction]
+		view:SetSize(A:GetAuraWatchMoverWidth(group), size)
+		view:ClearAllPoints()
+		local position = C.db.Mover["NDuiAuraWatch"..group.key] or A:GetAuraWatchPosition(group, index)
+		view:SetPoint(unpack(position))
+
+		local step = size + A.watchSpacing
+		view.plus:SetSize(size, size)
+		view.plus:ClearAllPoints()
+		view.plus:SetPoint(direction.anchor, view, direction.anchor, -direction.x * step, -direction.y * step)
+		view.title:SetText(group.name)
+		local _, _, ids = A:ParseAuraWatchSpells(group.spells)
+		ids = ids or {}
+		for i, id in ipairs(ids) do
+			local icon = view.icons[i]
+			if not icon then
+				icon = B.CreateButton(view, size, size, "")
+				icon.Icon = icon:CreateTexture(nil, "ARTWORK")
+				icon.Icon:SetInside(icon)
+				icon.Icon:SetTexCoord(unpack(DB.TexCoord))
+				icon.label = B.CreateFS(icon, 11, "", false, "TOP", 0, 4)
+				icon.timer = B.CreateFS(icon, 16, "12", false, "CENTER", 0, 0)
+				icon:SetScript("OnClick", OpenSpellMenu)
+				view.icons[i] = icon
+			end
+			icon.group, icon.spellID = group, tonumber(id)
+			local style = A:GetAuraWatchRule(group.key, icon.spellID)
+			icon.Icon:SetTexture(C_Spell.GetSpellTexture(icon.spellID) or 134400)
+			icon:SetSize(size, size)
+			icon:ClearAllPoints()
+			icon:SetPoint(direction.anchor, view, direction.anchor, direction.x * (i - 1) * step, direction.y * (i - 1) * step)
+			icon.label:SetWidth(size)
+			icon.label:SetText(style.text)
+			B.SetFontSize(icon.timer, group.fontSize)
+			icon.timer:SetShown(i == 1)
+			icon:Show()
+			if style.glow then B.ShowOverlayGlow(icon) else B.HideOverlayGlow(icon) end
+		end
+		for i = #ids + 1, #view.icons do view.icons[i]:Hide() end
+		view:Show()
+	end
+	for i = #groups + 1, #views do views[i]:Hide() end
+end
+
+local function CloseEditor()
+	StaticPopup_Hide(WATCH_INPUT)
+	if A.watchDisplay then A.watchDisplay:SetAlpha(1) end
+end
+
+function A:ToggleAuraWatchEditor()
+	if InCombatLockdown() then
+		UIErrorsFrame:AddMessage(ERR_NOT_IN_COMBAT)
+		return
+	end
+	if editor and editor:IsShown() then
+		editor:Hide()
+		return
+	end
+	if not editor then
+		editor = CreateFrame("Frame", "NDuiAuraWatchEditor", UIParent)
+		editor:SetAllPoints()
+		editor:SetFrameStrata("DIALOG")
+		editor:SetScript("OnHide", CloseEditor)
+		editor:RegisterEvent("PLAYER_REGEN_DISABLED")
+		editor:SetScript("OnEvent", function(self) self:Hide() end)
+		tinsert(UISpecialFrames, editor:GetName())
+		local done = B.CreateButton(editor, 180, 28, L["AuraWatch Exit"])
+		done:SetPoint("TOP", 0, -70)
+		done:SetScript("OnClick", function() editor:Hide() end)
+	end
+
+	C.db.AuraWatch.Enable = true
+	if #A:GetAuraWatchGroups() == 0 then A:NewAuraWatchGroup() end
+	RefreshEditor()
+	if A.watchDisplay then A.watchDisplay:SetAlpha(0) end
+	editor:Show()
+end
+
+SLASH_NDUI_AURAWATCH1 = "/ww"
+SlashCmdList.NDUI_AURAWATCH = function() A:ToggleAuraWatchEditor() end

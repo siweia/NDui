@@ -498,6 +498,7 @@ end
 function A:OnLogin()
 	A:HideBlizBuff()
 	A:BuildBuffFrame()
+	B:RegisterEvent("PLAYER_ENTERING_WORLD", A.BuildAuraWatch)
 	A:Totems()
 	A:InitReminder()
 end

@@ -393,9 +393,22 @@ local profileBooleanValues = {
 }
 
 function G:ExportGUIData()
+	B:GetModule("Auras"):GetAuraWatchGroups()
 	local text = "NDuiSettings:"..DB.Version..":"..DB.MyName..":"..DB.MyClass
 	for KEY, VALUE in pairs(C.db) do
-		if type(VALUE) == "table" then
+		if KEY == "AuraWatchGroups" then
+			for key, group in pairs(VALUE) do
+				text = text..";"..table.concat({"AuraWatchGroup", key, group.unit, group.kind,
+					tostring(group.mine), group.direction, group.size, group.fontSize, B:Encode(group.name), group.spells}, ":")
+			end
+		elseif KEY == "AuraWatchRules" then
+			for group, rules in pairs(VALUE) do
+				for spellID, rule in pairs(rules) do
+					text = text..";"..table.concat({"AuraWatchStyle", group, spellID,
+						tostring(rule.glow == true), B:Encode(rule.text or "")}, ":")
+				end
+			end
+		elseif type(VALUE) == "table" then
 			for key, value in pairs(VALUE) do
 				if type(value) == "table" then
 					if value.r then
@@ -498,7 +511,42 @@ local function reloadDefaultSettings()
 			C.db[i] = j
 		end
 	end
+	wipe(C.db.AuraWatchRules)
+	for key in pairs(C.db.AuraWatchGroups) do
+		C.db.Mover["NDuiAuraWatch"..key] = nil
+	end
+	wipe(C.db.AuraWatchGroups)
 	C.db["BFA"] = true -- don't empty data on next loading
+end
+
+local function importAuraWatchGroup(key, unit, kind, mine, direction, size, fontSize, name, spells)
+	local A = B:GetModule("Auras")
+	if not A:IsAuraWatchGroupKey(key) or not name or not B:IsBase64(name) then return end
+	unit, kind, direction = tonumber(unit), tonumber(kind), tonumber(direction)
+	size, fontSize = tonumber(size), tonumber(fontSize)
+	if not unit or unit % 1 ~= 0 or unit < 1 or unit > 4 then return end
+	if not kind or kind % 1 ~= 0 or kind < 1 or kind > 3 or not A.watchDirections[direction] then return end
+	if not size or size % 1 ~= 0 or size < 16 or size > 60 then return end
+	if not fontSize or fontSize % 1 ~= 0 or fontSize < 8 or fontSize > 40 then return end
+	local _, normalized, ordered = A:ParseAuraWatchSpells(spells or "")
+	if not ordered or #ordered > A.watchLimit then return end
+	local decoded = B:Decode(name)
+	if decoded == "" or #decoded > 240 then return end
+	C.db.AuraWatchGroups[key] = {key = key, unit = unit, kind = kind, mine = mine == "true",
+		direction = direction, size = size, fontSize = fontSize, name = decoded, spells = normalized}
+end
+
+local function importAuraWatchStyle(groupKey, spell, glow, label)
+	local A = B:GetModule("Auras")
+	local spellID = tonumber(spell)
+	if not spellID or spellID < 1 or spellID > 2147483647 or spellID % 1 ~= 0 then return end
+	if label and label ~= "" and not B:IsBase64(label) then return end
+	local text = label and label ~= "" and B:Decode(label) or ""
+	if #text > 240 then return end
+
+	if A:IsAuraWatchGroupKey(groupKey) then
+		A:SaveAuraWatchRule(groupKey, spellID, {glow = glow == "true", text = text})
+	end
 end
 
 function G:ImportGUIData()
@@ -517,7 +565,17 @@ function G:ImportGUIData()
 	for i = 2, #options do
 		local option = options[i]
 		local key, value, arg1 = strsplit(":", option)
-		if arg1 == "true" or arg1 == "false" then
+		if key == "AuraWatchGroup" then
+			importAuraWatchGroup(select(2, strsplit(":", option)))
+		elseif key == "AuraWatchStyle" then
+			importAuraWatchStyle(select(2, strsplit(":", option)))
+		elseif key == "AuraWatchRules" then
+			local _, group, spell, _, _, _, _, glow, _, _, label = strsplit(":", option)
+			importAuraWatchStyle(group, spell, glow, label)
+		elseif key == "AuraWatch" and type(G.DefaultSettings.AuraWatch[value]) == "string" then
+			local _, normalized = B:GetModule("Auras"):ParseAuraWatchSpells(arg1)
+			if normalized then C.db[key][value] = normalized end
+		elseif arg1 == "true" or arg1 == "false" then
 			if key == "ACCOUNT" then
 				NDuiADB[value] = toBoolean(arg1)
 			elseif key == "PROFILE" then
