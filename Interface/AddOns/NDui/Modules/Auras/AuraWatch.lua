@@ -186,7 +186,11 @@ local function CreateWatchButton(button, group, appearance, isAura)
 		button:SetHideTooltipInCombat(false)
 	end
 
-	local bg = B.SetBD(button)
+	local bg = B.CreateBDFrame(button, .25)
+	bg:ClearAllPoints()
+	bg:SetAllPoints(button)
+	bg:SetBackdropBorderColor(0, 0, 0)
+	B.CreateSD(button)
 	local icon = button:CreateTexture(nil, "ARTWORK")
 	icon:SetInside(bg)
 	icon:SetTexCoord(unpack(DB.TexCoord))

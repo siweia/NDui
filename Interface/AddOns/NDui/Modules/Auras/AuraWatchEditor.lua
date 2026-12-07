@@ -6,6 +6,7 @@ local editor
 local views = {}
 local RefreshEditor
 local WATCH_INPUT = "NDUI_AURAWATCH_INPUT"
+local DELETE_GROUP = "NDUI_AURAWATCH_DELETE_GROUP"
 
 StaticPopupDialogs[WATCH_INPUT] = {
 	text = "%s",
@@ -26,6 +27,25 @@ StaticPopupDialogs[WATCH_INPUT] = {
 		if editor:IsShown() then input.save(self.EditBox:GetText()) end
 	end,
 	enterClicksFirstButton = true,
+}
+
+StaticPopupDialogs[DELETE_GROUP] = {
+	text = L["AuraWatch Confirm Delete Group"],
+	button1 = DELETE,
+	button2 = CANCEL,
+	whileDead = true,
+	timeout = 0,
+	hideOnEscape = true,
+	OnAccept = function(_, group)
+		local groups = C.db.AuraWatchGroups
+		if not editor:IsShown() or groups[group.key] ~= group then return end
+
+		groups[group.key] = nil
+		C.db.AuraWatchRules[group.key] = nil
+		C.db.Mover["NDuiAuraWatch"..group.key] = nil
+		if not next(groups) then A:NewAuraWatchGroup() end
+		RefreshEditor()
+	end,
 }
 
 local function OpenInput(title, value, limit, save)
@@ -59,17 +79,30 @@ local function SelectGroupField(menu, label, group, key, options)
 	end
 end
 
-local function SetNumber(menu, label, group, key, low, high)
-	menu:CreateButton(label.." ("..group[key]..")", function()
-		OpenInput(label, tostring(group[key]), 3, function(text)
-			local value = tonumber(text)
-			if not value or value % 1 ~= 0 or value < low or value > high then
-				UIErrorsFrame:AddMessage(format(L["AuraWatch Range"], low, high))
-				return
-			end
+local function AddSlider(menu, label, group, key, low, high)
+	menu:CreateTitle(label)
+	local row = menu:CreateFrame()
+	row:AddInitializer(function(frame)
+		local slider = frame:AttachTemplate("MinimalSliderWithSteppersTemplate")
+		slider:SetPoint("LEFT")
+		slider:SetSize(150, 25)
+		slider:Init(group[key], low, high, high - low, {
+			[MinimalSliderWithSteppersMixin.Label.Right] = function(value) return tostring(B:Round(value)) end,
+		})
+		slider:RegisterCallback("OnValueChanged", function(_, value)
+			value = B:Round(value)
+			if group[key] == value then return end
 			group[key] = value
 			RefreshEditor()
-		end)
+		end, frame)
+		frame.watchSlider = slider
+		return 185, 25
+	end)
+	row:AddResetter(function(frame)
+		local slider = frame.watchSlider
+		slider:UnregisterCallback("OnValueChanged", frame)
+		slider:Release()
+		frame.watchSlider = nil
 	end)
 end
 
@@ -97,24 +130,27 @@ local function OpenGroupMenu(button, group)
 		end
 		SelectGroupField(menu, L["GrowthDirection"], group, "direction",
 			{L["LEFT"], L["RIGHT"], L["TOP"], L["BOTTOM"]})
-		SetNumber(menu, L["Auras Size"], group, "size", 16, 60)
-		SetNumber(menu, L["CDFontSize"], group, "fontSize", 8, 40)
+		AddSlider(menu, L["Auras Size"], group, "size", 16, 60)
+		AddSlider(menu, L["CDFontSize"], group, "fontSize", 8, 40)
 		menu:CreateDivider()
-		menu:CreateButton(L["AuraWatch New Group"], function()
+		menu:CreateButton(GREEN_FONT_COLOR:WrapTextInColorCode(L["AuraWatch New Group"]), function()
 			A:NewAuraWatchGroup()
 			RefreshEditor()
 		end)
-		-- Empty groups can be discarded without losing any configured spells.
-		if group.spells == "" then
-			menu:CreateButton(L["AuraWatch Remove Group"], function()
-				C.db.AuraWatchGroups[group.key] = nil
-				C.db.AuraWatchRules[group.key] = nil
-				C.db.Mover["NDuiAuraWatch"..group.key] = nil
-				if not next(C.db.AuraWatchGroups) then A:NewAuraWatchGroup() end
-				RefreshEditor()
-			end)
-		end
+		menu:CreateButton(RED_FONT_COLOR:WrapTextInColorCode(L["AuraWatch Remove Group"]), function()
+			StaticPopup_Show(DELETE_GROUP, group.name, nil, group)
+		end)
 	end)
+end
+
+local function ShowSpellTooltip(icon)
+	GameTooltip:SetOwner(icon, "ANCHOR_RIGHT")
+	GameTooltip:SetSpellByID(icon.spellID)
+	GameTooltip:Show()
+end
+
+local function HideSpellTooltip(icon)
+	if GameTooltip:IsOwned(icon) then GameTooltip:Hide() end
 end
 
 local function OpenSpellMenu(button)
@@ -134,7 +170,7 @@ local function OpenSpellMenu(button)
 				RefreshEditor()
 			end)
 		end)
-		menu:CreateButton(L["AuraWatch Remove Spell"], function()
+		menu:CreateButton(RED_FONT_COLOR:WrapTextInColorCode(L["AuraWatch Remove Spell"]), function()
 			local _, _, ids = A:ParseAuraWatchSpells(group.spells)
 			for index, id in ipairs(ids) do
 				if tonumber(id) == spellID then
@@ -203,12 +239,16 @@ RefreshEditor = function()
 			local icon = view.icons[i]
 			if not icon then
 				icon = B.CreateButton(view, size, size, "")
+				B.CreateSD(icon)
 				icon.Icon = icon:CreateTexture(nil, "ARTWORK")
 				icon.Icon:SetInside(icon)
 				icon.Icon:SetTexCoord(unpack(DB.TexCoord))
 				icon.label = B.CreateFS(icon, 11, "", false, "TOP", 0, 4)
 				icon.timer = B.CreateFS(icon, 16, "12", false, "CENTER", 0, 0)
 				icon:SetScript("OnClick", OpenSpellMenu)
+				icon:HookScript("OnEnter", ShowSpellTooltip)
+				icon:HookScript("OnLeave", HideSpellTooltip)
+				icon:HookScript("OnHide", HideSpellTooltip)
 				view.icons[i] = icon
 			end
 			icon.group, icon.spellID = group, tonumber(id)
@@ -232,6 +272,7 @@ end
 
 local function CloseEditor()
 	StaticPopup_Hide(WATCH_INPUT)
+	StaticPopup_Hide(DELETE_GROUP)
 	if A.watchDisplay then A.watchDisplay:SetAlpha(1) end
 end
 
