@@ -37,8 +37,23 @@ local watchGroups = {
 		position = {"BOTTOMRIGHT", UIParent, "BOTTOM", -200, 429}},
 }
 local legacyGroups = {}
+local presetGroups = {
+	{key = "PresetTarget", label = "AuraWatch Target Debuffs", unit = 2, kind = 2, mine = true,
+		direction = 2, frame = "oUF_Target", x = 200, y = 350, offset = 8},
+	{key = "PresetPlayer", label = "AuraWatch Player Buffs", unit = 1, kind = 1, mine = false,
+		direction = 1, frame = "oUF_Player", x = -200, y = 350, offset = 8},
+	{key = "PresetTrinket", label = "AuraWatch Trinket Buffs", unit = 1, kind = 1, mine = false,
+		direction = 1, frame = "oUF_Player", x = -200, y = 426, offset = 84},
+}
+local presetsByKey = {}
+local presetContainers = {}
+local presetSpells
 
 local defaults = G.DefaultSettings.AuraWatch
+for _, preset in ipairs(presetGroups) do
+	presetsByKey[preset.key] = preset
+	defaults[preset.key] = true
+end
 for _, group in ipairs(watchGroups) do
 	local key = group.key
 	legacyGroups[key] = group
@@ -74,7 +89,18 @@ function A:ParseAuraWatchSpells(text)
 end
 
 function A:IsAuraWatchGroupKey(key)
-	return legacyGroups[key] ~= nil or type(key) == "string" and key:match("^Custom%d+$") ~= nil
+	return legacyGroups[key] ~= nil or self:IsAuraWatchPreset(key) or type(key) == "string" and key:match("^Custom%d+$") ~= nil
+end
+
+function A:IsAuraWatchPreset(key)
+	return presetsByKey[key] ~= nil
+end
+
+function A:GetAuraWatchSpellIDs(group)
+	if self:IsAuraWatchPreset(group.key) then
+		return (presetSpells or self:GetAuraWatchPresetSpells())[group.key]
+	end
+	return select(3, self:ParseAuraWatchSpells(group.spells))
 end
 
 local function NewGroup(key, index)
@@ -118,20 +144,40 @@ function A:GetAuraWatchGroups()
 	end
 
 	local ordered = {}
-	for _, group in pairs(groups) do
+	for key, group in pairs(groups) do
 		group.spacing = group.spacing or DEFAULT_SPACING
-		ordered[#ordered + 1] = group
+		if not presetsByKey[key] then ordered[#ordered + 1] = group end
 	end
 	table.sort(ordered, function(a, b)
 		local left, right = tonumber(a.key:match("^Custom(%d+)$")), tonumber(b.key:match("^Custom(%d+)$"))
 		if left and right then return left < right end
 		return a.key < b.key
 	end)
+	for _, preset in ipairs(presetGroups) do
+		local key = preset.key
+		local group = groups[key]
+		if not group then
+			group = NewGroup(key, 1)
+			group.name, group.direction = L[preset.label], preset.direction
+			groups[key] = group
+		end
+		group.unit, group.kind, group.mine, group.spells = preset.unit, preset.kind, preset.mine, ""
+		ordered[#ordered + 1] = group
+	end
 	return ordered
 end
 
 function A:GetAuraWatchPosition(group, index)
 	local direction = directions[group.direction]
+	local preset = presetsByKey[group.key]
+	if preset then
+		local frame = _G[preset.frame]
+		if frame then
+			local side = direction.x < 0 and "RIGHT" or "LEFT"
+			return {direction.anchor, frame, "TOP"..side, 0, preset.offset + group.size}
+		end
+		return {direction.anchor, UIParent, "BOTTOM", preset.x, preset.y}
+	end
 	local legacy = legacyGroups[group.key]
 	local unitFrame = legacy and legacy.frame and _G[legacy.frame]
 	if unitFrame then
@@ -258,6 +304,48 @@ local function CreateWatchButton(button, group, appearance, isAura)
 	return cooldown
 end
 
+local function SetWatchAuraSpells(container, group, spellIDs)
+	local spellList = table.concat(spellIDs, ",")
+	if container.watchSpellList == spellList then return end
+	container.watchSpellList = spellList
+
+	local size, spacing = group.size, group.spacing
+	local previous = container.watchAuraOrder
+	local order = {}
+	local filter = filters[group.kind]
+	if group.mine then filter = filter.."|PLAYER" end
+	for i, id in ipairs(spellIDs) do
+		local spellID = tonumber(id)
+		local key = "Spell"..id
+		local layout = {layoutIndex = i, elementWidth = size, elementHeight = size, groupSpacing = spacing}
+		order[key] = i
+		if container.watchAuraGroups[key] then
+			if previous[key] ~= i then container:SetAuraGroupLayout(key, layout) end
+			if not previous[key] then container:SetAuraGroupMaxFrameCount(key, 1) end
+		else
+			local appearance = A:GetAuraWatchRule(group.key, spellID)
+			container:AddAuraGroup(key, filter, {
+				maxFrameCount = 1,
+				initializeFrame = function(button) CreateWatchButton(button, group, appearance, true) end,
+				candidateFilters = {includeSpellIDs = {[spellID] = true}},
+				layout = layout,
+			})
+			container.watchAuraGroups[key] = true
+		end
+	end
+	for key in pairs(previous) do
+		if not order[key] then container:SetAuraGroupMaxFrameCount(key, 0) end
+	end
+	container.watchAuraOrder = order
+	if #spellIDs > 0 then
+		container:SetFlowLayoutMaximumLineSize(#spellIDs * (size + spacing) - spacing)
+		container:SetEnabled(true)
+		container:UpdateAllAuras()
+	else
+		container:SetEnabled(false)
+	end
+end
+
 local function CreateWatchGroup(group, index, spellIDs)
 	local name = "NDuiAuraWatch"..group.key
 	local direction = directions[group.direction]
@@ -291,6 +379,8 @@ local function CreateWatchGroup(group, index, spellIDs)
 
 	local container = CreateFrame("AuraContainer", nil, holder, "CustomAuraContainerTemplate")
 	container:SetEnabled(false)
+	container.watchAuraGroups = {}
+	container.watchAuraOrder = {}
 	container:SetPoint(direction.anchor, holder, direction.anchor)
 	local vertical = direction.y ~= 0
 	container:SetFlowLayoutAxis(vertical and AnchorUtil.FlowLayoutAxis.Vertical or AnchorUtil.FlowLayoutAxis.Horizontal)
@@ -300,22 +390,9 @@ local function CreateWatchGroup(group, index, spellIDs)
 		direction.y > 0 and AnchorUtil.FlowDirection.Up or AnchorUtil.FlowDirection.Down
 	)
 	container:SetFlowLayoutPadding(0, 0, 0, 0)
-	container:SetFlowLayoutMaximumLineSize(#spellIDs * (size + spacing) - spacing)
-
-	local filter = filters[group.kind]
-	if group.mine then filter = filter.."|PLAYER" end
-	for i, id in ipairs(spellIDs) do
-		local spellID = tonumber(id)
-		local appearance = A:GetAuraWatchRule(group.key, spellID)
-		container:AddAuraGroup("Spell"..id, filter, {
-			maxFrameCount = 1,
-			initializeFrame = function(button) CreateWatchButton(button, group, appearance, true) end,
-			candidateFilters = {includeSpellIDs = {[spellID] = true}},
-			layout = {layoutIndex = i, elementWidth = size, elementHeight = size, groupSpacing = spacing},
-		})
-	end
 	container:SetUnit(units[group.unit])
-	container:SetEnabled(true)
+	SetWatchAuraSpells(container, group, spellIDs)
+	return container
 end
 
 local function UpdateCooldowns()
@@ -330,19 +407,48 @@ local function UpdateCooldowns()
 	end
 end
 
+local function UpdatePresets(event, slot)
+	if event == "PLAYER_EQUIPMENT_CHANGED" and slot ~= INVSLOT_TRINKET1 and slot ~= INVSLOT_TRINKET2 then return end
+	if InCombatLockdown() then
+		B:RegisterEvent("PLAYER_REGEN_ENABLED", UpdatePresets)
+		return
+	end
+	B:UnregisterEvent("PLAYER_REGEN_ENABLED", UpdatePresets)
+	presetSpells = A:GetAuraWatchPresetSpells()
+	for key, watch in pairs(presetContainers) do
+		SetWatchAuraSpells(watch.container, watch.group, presetSpells[key])
+	end
+	A:RefreshAuraWatchEditor()
+end
+
 function A.BuildAuraWatch(event)
 	B:UnregisterEvent(event, A.BuildAuraWatch)
+	local settings = C.db.AuraWatch
+	if not settings.PresetsInitialized then
+		settings.Enable, settings.PresetsInitialized = true, true
+	end
 	local groups = A:GetAuraWatchGroups()
-	if not C.db.AuraWatch.Enable then return end
+	if not settings.Enable then return end
 
 	A.watchDisplay = CreateFrame("Frame", nil, UIParent)
 	A.watchDisplay:SetAllPoints()
 	RegisterStateDriver(A.watchDisplay, "visibility", "[petbattle] hide; show")
 	A.watchCooldowns = {}
+	presetSpells = A:GetAuraWatchPresetSpells()
 	for i, group in ipairs(groups) do
-		local _, _, ids = A:ParseAuraWatchSpells(group.spells)
-		if ids and #ids > 0 then CreateWatchGroup(group, i, ids) end
+		local ids = A:GetAuraWatchSpellIDs(group)
+		if A:IsAuraWatchPreset(group.key) then
+			if settings[group.key] then
+				group = CopyTable(group)
+				local container = CreateWatchGroup(group, i, ids)
+				presetContainers[group.key] = {container = container, group = group}
+			end
+		elseif ids and #ids > 0 then
+			CreateWatchGroup(group, i, ids)
+		end
 	end
+	B:RegisterEvent("ACTIVE_PLAYER_SPECIALIZATION_CHANGED", UpdatePresets)
+	B:RegisterEvent("PLAYER_EQUIPMENT_CHANGED", UpdatePresets)
 	if #A.watchCooldowns > 0 then
 		UpdateCooldowns()
 		B:RegisterEvent("SPELL_UPDATE_COOLDOWN", UpdateCooldowns)

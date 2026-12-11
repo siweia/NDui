@@ -170,7 +170,8 @@ G.DefaultSettings = {
 		CDAnimation = false,
 	},
 	AuraWatch = {
-		Enable = false,
+		Enable = true,
+		PresetsInitialized = false,
 		CustomGroups = false,
 	},
 	AuraWatchGroups = {},
