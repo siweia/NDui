@@ -212,7 +212,14 @@ local function OpenSpellMenu(button)
 				RefreshEditor()
 			end)
 		end)
-		if A:IsAuraWatchPreset(group.key) then return end
+		if A:IsAuraWatchPreset(group.key) then
+			menu:CreateCheckbox(L["AuraWatch Hide Spell"], function() return style.hidden end, function()
+				style.hidden = not style.hidden
+				A:SaveAuraWatchRule(group.key, spellID, style)
+				RefreshEditor()
+			end)
+			return
+		end
 		menu:CreateButton(RED_FONT_COLOR:WrapTextInColorCode(L["AuraWatch Remove Spell"]), function()
 			local _, _, ids = A:ParseAuraWatchSpells(group.spells)
 			for index, id in ipairs(ids) do
@@ -295,7 +302,7 @@ RefreshEditor = function()
 		view.addButton.vertical:SetSize(thickness, length)
 		view.addButton:ClearAllPoints()
 		view.addButton:SetPoint(direction.anchor, view, direction.anchor, -direction.x * buttonOffset, -direction.y * buttonOffset)
-		local ids = A:GetAuraWatchSpellIDs(group) or {}
+		local ids = A:GetAuraWatchSpellIDs(group, true) or {}
 		for i, id in ipairs(ids) do
 			local icon = view.icons[i]
 			if not icon then
@@ -314,7 +321,9 @@ RefreshEditor = function()
 			end
 			icon.group, icon.spellID = group, tonumber(id)
 			local style = A:GetAuraWatchRule(group.key, icon.spellID)
+			local hidden = A:IsAuraWatchPreset(group.key) and style.hidden
 			icon.Icon:SetTexture(C_Spell.GetSpellTexture(icon.spellID) or 134400)
+			icon:SetAlpha(hidden and .45 or 1)
 			icon:SetSize(size, size)
 			icon:ClearAllPoints()
 			icon:SetPoint(direction.anchor, view, direction.anchor, direction.x * (i - 1) * step, direction.y * (i - 1) * step)
@@ -323,7 +332,7 @@ RefreshEditor = function()
 			B.SetFontSize(icon.timer, group.fontSize)
 			icon.timer:SetShown(i == 1)
 			icon:Show()
-			A:SetAuraWatchGlow(icon, style.glow)
+			A:SetAuraWatchGlow(icon, style.glow and not hidden)
 		end
 		for i = #ids + 1, #view.icons do view.icons[i]:Hide() end
 		view:Show()

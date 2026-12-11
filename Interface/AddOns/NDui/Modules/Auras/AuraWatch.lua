@@ -97,9 +97,17 @@ function A:IsAuraWatchPreset(key)
 	return presetsByKey[key] ~= nil
 end
 
-function A:GetAuraWatchSpellIDs(group)
+function A:GetAuraWatchSpellIDs(group, includeHidden)
 	if self:IsAuraWatchPreset(group.key) then
-		return (presetSpells or self:GetAuraWatchPresetSpells())[group.key]
+		local ids = (presetSpells or self:GetAuraWatchPresetSpells())[group.key]
+		local rules = C.db.AuraWatchRules[group.key]
+		if includeHidden or not rules then return ids end
+		local visible = {}
+		for _, id in ipairs(ids) do
+			local rule = rules[id]
+			if not rule or rule.hidden ~= true then visible[#visible + 1] = id end
+		end
+		return visible
 	end
 	return select(3, self:ParseAuraWatchSpells(group.spells))
 end
@@ -204,6 +212,7 @@ function A:GetAuraWatchRule(key, spellID)
 	return {
 		glow = rule and rule.glow == true or not rule and C.db.AuraWatch[key.."Glow"] == true,
 		text = rule and rule.text or "",
+		hidden = rule and rule.hidden == true or false,
 	}
 end
 

@@ -407,6 +407,7 @@ function G:ExportGUIData()
 				for spellID, rule in pairs(rules) do
 					text = text..";"..table.concat({"AuraWatchStyle", group, spellID,
 						tostring(rule.glow == true), B:Encode(rule.text or "")}, ":")
+					if rule.hidden == true then text = text..":true" end
 				end
 			end
 		elseif type(VALUE) == "table" then
@@ -541,7 +542,7 @@ local function importAuraWatchGroup(key, unit, kind, mine, direction, size, font
 		direction = direction, size = size, fontSize = fontSize, spacing = spacing, name = decoded, spells = normalized}
 end
 
-local function importAuraWatchStyle(groupKey, spell, glow, label)
+local function importAuraWatchStyle(groupKey, spell, glow, label, hidden)
 	local A = B:GetModule("Auras")
 	local spellID = tonumber(spell)
 	if not spellID or spellID < 1 or spellID > 2147483647 or spellID % 1 ~= 0 then return end
@@ -550,7 +551,8 @@ local function importAuraWatchStyle(groupKey, spell, glow, label)
 	if #text > 240 then return end
 
 	if A:IsAuraWatchGroupKey(groupKey) then
-		A:SaveAuraWatchRule(groupKey, spellID, {glow = glow == "true", text = text})
+		A:SaveAuraWatchRule(groupKey, spellID, {glow = glow == "true", text = text,
+			hidden = A:IsAuraWatchPreset(groupKey) and hidden == "true"})
 	end
 end
 
