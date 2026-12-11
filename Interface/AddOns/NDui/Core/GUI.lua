@@ -840,6 +840,10 @@ local function setupAuraWatch()
 	B:GetModule("Auras"):ToggleAuraWatchEditor()
 end
 
+local function updateAuraWatch()
+	B:GetModule("Auras"):RefreshAuraWatch()
+end
+
 local function setupRaidAuras()
 	G:SetupRaidAuras(guiPage[4])
 end
@@ -1371,7 +1375,7 @@ G.OptionList = { -- type, key, value, name, horizon, doubleline
 		{1, "Auras", "HideBlizBuff", L["HideBlizUI"], nil, nil, nil, L["HideBlizBuffTip"]},
 		{1, "Auras", "CDAnimation", L["CDAnimation"], true},
 		{},--blank
-		{1, "AuraWatch", "Enable", HeaderTag..L["AuraWatch"], nil, setupAuraWatch},
+		{1, "AuraWatch", "Enable", HeaderTag..L["AuraWatch"].."*", nil, setupAuraWatch, updateAuraWatch},
 		{},--blank
 		{1, "Auras", "Totems", HeaderTag..L["Enable Totembar"]},
 		{1, "Auras", "VerticalTotems", L["VerticalTotems"].."*", nil, nil, refreshTotemBar},

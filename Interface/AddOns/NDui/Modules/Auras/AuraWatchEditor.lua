@@ -338,7 +338,9 @@ end
 local function CloseEditor()
 	StaticPopup_Hide(WATCH_INPUT)
 	StaticPopup_Hide(DELETE_GROUP)
+	A.watchEditing = nil
 	if A.watchDisplay then A.watchDisplay:SetAlpha(1) end
+	A:RefreshAuraWatch()
 end
 
 function A:ToggleAuraWatchEditor()
@@ -364,6 +366,7 @@ function A:ToggleAuraWatchEditor()
 	end
 
 	RefreshEditor()
+	A.watchEditing = true
 	if A.watchDisplay then A.watchDisplay:SetAlpha(0) end
 	editor:Show()
 end

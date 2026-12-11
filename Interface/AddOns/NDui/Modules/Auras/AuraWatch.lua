@@ -46,7 +46,8 @@ local presetGroups = {
 		direction = 1, frame = "oUF_Player", x = -200, y = 426, offset = 84},
 }
 local presetsByKey = {}
-local presetContainers = {}
+local activeWatches = {}
+local watchCooldowns = {}
 local presetSpells
 
 local defaults = G.DefaultSettings.AuraWatch
@@ -282,9 +283,9 @@ local function CreateWatchButton(button, group, appearance, isAura)
 	textFrame:SetAllPoints()
 	textFrame:SetFrameLevel(cooldown:GetFrameLevel() + 1)
 	local count = B.CreateFS(textFrame, size * .55, "", false, "BOTTOMRIGHT", 6, -3)
-	if appearance.text ~= "" then
-		local label = B.CreateFS(textFrame, 13, appearance.text, false, "TOP", 0, 5)
-		label:SetWidth(size)
+	if not isAura or appearance.text ~= "" then
+		button.watchLabel = B.CreateFS(textFrame, 13, appearance.text, false, "TOP", 0, 5)
+		button.watchLabel:SetWidth(size)
 	end
 
 	local highlight = button:CreateTexture(nil, "HIGHLIGHT")
@@ -330,7 +331,7 @@ local function SetWatchAuraSpells(container, group, spellIDs)
 				candidateFilters = {includeSpellIDs = {[spellID] = true}},
 				layout = layout,
 			})
-			container.watchAuraGroups[key] = true
+			container.watchAuraGroups[key] = appearance
 		end
 	end
 	for key in pairs(previous) do
@@ -346,37 +347,48 @@ local function SetWatchAuraSpells(container, group, spellIDs)
 	end
 end
 
-local function CreateWatchGroup(group, index, spellIDs)
-	local name = "NDuiAuraWatch"..group.key
+local function UpdateWatchCooldownGroup(watch, group, spellIDs)
 	local direction = directions[group.direction]
 	local size = group.size
-	local spacing = group.spacing
-	local holder = CreateFrame("Frame", name, A.watchDisplay)
-	holder:SetSize(size, size)
-	local position = A:GetAuraWatchPosition(group, index)
-	local mover = B.Mover(holder, group.name, name, position, A:GetAuraWatchMoverWidth(group), size)
-	holder:ClearAllPoints()
-	holder:SetAllPoints(mover)
-
-	if group.kind == COOLDOWN_TYPE then
-		for i, id in ipairs(spellIDs) do
-			local spellID = tonumber(id)
-			local button = CreateFrame("Frame", nil, holder)
-			local offset = (i - 1) * (size + spacing)
-			button:SetPoint(direction.anchor, holder, direction.anchor, direction.x * offset, direction.y * offset)
-			local cooldown = CreateWatchButton(button, group, A:GetAuraWatchRule(group.key, spellID))
-			button.Icon:SetTexture(C_Spell.GetSpellTexture(spellID) or 134400)
+	local buttons = watch.cooldownButtons
+	for i, id in ipairs(spellIDs) do
+		local spellID = tonumber(id)
+		local appearance = A:GetAuraWatchRule(group.key, spellID)
+		local button = buttons[i]
+		if not button then
+			button = CreateFrame("Frame", nil, watch.holder)
+			button.cooldown = CreateWatchButton(button, group, appearance)
 			button:SetScript("OnEnter", function(self)
 				GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-				GameTooltip:SetSpellByID(spellID)
+				GameTooltip:SetSpellByID(self.spellID)
 				GameTooltip:Show()
 			end)
 			button:SetScript("OnLeave", B.HideTooltip)
-			A.watchCooldowns[#A.watchCooldowns + 1] = {frame = cooldown, spellID = spellID}
+			button:SetScript("OnHide", function(self)
+				if GameTooltip:IsOwned(self) then GameTooltip:Hide() end
+			end)
+			buttons[i] = button
 		end
-		return
+		if button.spellID ~= spellID then button.cooldown:Clear() end
+		button.spellID = spellID
+		button.Icon:SetTexture(C_Spell.GetSpellTexture(spellID) or 134400)
+		button:SetSize(size, size)
+		button.watchLabel:SetText(appearance.text)
+		button.watchLabel:SetWidth(size)
+		local timer = button.cooldown:GetCountdownFontString()
+		if timer then B.SetFontSize(timer, group.fontSize) end
+		local offset = (i - 1) * (size + group.spacing)
+		button:ClearAllPoints()
+		button:SetPoint(direction.anchor, watch.holder, direction.anchor, direction.x * offset, direction.y * offset)
+		button:Show()
+		A:SetAuraWatchGlow(button, appearance.glow)
+		watchCooldowns[#watchCooldowns + 1] = button
 	end
+	for i = #spellIDs + 1, #buttons do buttons[i]:Hide() end
+end
 
+local function CreateWatchAuraContainer(holder, group)
+	local direction = directions[group.direction]
 	local container = CreateFrame("AuraContainer", nil, holder, "CustomAuraContainerTemplate")
 	container:SetEnabled(false)
 	container.watchAuraGroups = {}
@@ -391,34 +403,133 @@ local function CreateWatchGroup(group, index, spellIDs)
 	)
 	container:SetFlowLayoutPadding(0, 0, 0, 0)
 	container:SetUnit(units[group.unit])
-	SetWatchAuraSpells(container, group, spellIDs)
 	return container
 end
 
+local function CanReuseAuraContainer(watch, group, spellIDs)
+	local old = watch.auraGroup
+	if not old or old.unit ~= group.unit or old.kind ~= group.kind or old.mine ~= group.mine
+		or old.direction ~= group.direction or old.size ~= group.size or old.fontSize ~= group.fontSize
+		or old.spacing ~= group.spacing then
+		return false
+	end
+	for _, id in ipairs(spellIDs) do
+		local saved = watch.container.watchAuraGroups["Spell"..id]
+		if saved then
+			local appearance = A:GetAuraWatchRule(group.key, tonumber(id))
+			if saved.glow ~= appearance.glow or saved.text ~= appearance.text then return false end
+		end
+	end
+	return true
+end
+
+local function DisableWatchAuraContainer(container)
+	if not container then return end
+	container:SetEnabled(false)
+	container:Hide()
+	container.watchSpellList = nil
+end
+
+local function UpdateWatchGroup(group, index, spellIDs)
+	local key = group.key
+	local name = "NDuiAuraWatch"..key
+	local position = A:GetAuraWatchPosition(group, index)
+	local width, height = A:GetAuraWatchMoverWidth(group), group.size
+	local watch = activeWatches[key]
+	if not watch then
+		local holder = CreateFrame("Frame", name, A.watchDisplay)
+		holder:SetSize(height, height)
+		local mover = B.Mover(holder, group.name, name, position, width, height)
+		holder:ClearAllPoints()
+		holder:SetAllPoints(mover)
+		watch = {holder = holder, mover = mover, cooldownButtons = {}}
+		activeWatches[key] = watch
+	end
+
+	local mover = watch.mover
+	mover.isDisable = false
+	mover.__anchor = position
+	mover.text:SetText(group.name)
+	mover:SetSize(width, height)
+	mover:ClearAllPoints()
+	mover:SetPoint(unpack(C.db.Mover[name] or position))
+	watch.holder:Show()
+	if group.kind == COOLDOWN_TYPE then
+		DisableWatchAuraContainer(watch.container)
+		UpdateWatchCooldownGroup(watch, group, spellIDs)
+	else
+		for _, button in ipairs(watch.cooldownButtons) do button:Hide() end
+		if not CanReuseAuraContainer(watch, group, spellIDs) then
+			DisableWatchAuraContainer(watch.container)
+			-- Aura buttons initialize their layout and appearance when the container creates them.
+			watch.auraGroup = CopyTable(group)
+			watch.container = CreateWatchAuraContainer(watch.holder, watch.auraGroup)
+		end
+		watch.container:Show()
+		SetWatchAuraSpells(watch.container, watch.auraGroup, spellIDs)
+	end
+end
+
 local function UpdateCooldowns()
-	for _, watch in ipairs(A.watchCooldowns) do
-		local spellID = C_Spell.GetOverrideSpell(watch.spellID) or watch.spellID
+	for _, button in ipairs(watchCooldowns) do
+		local spellID = C_Spell.GetOverrideSpell(button.spellID) or button.spellID
 		local duration = C_Spell.GetSpellChargeDuration(spellID) or C_Spell.GetSpellCooldownDuration(spellID, true)
 		if duration then
-			watch.frame:SetCooldownFromDurationObject(duration, true)
+			button.cooldown:SetCooldownFromDurationObject(duration, true)
 		else
-			watch.frame:Clear()
+			button.cooldown:Clear()
 		end
 	end
 end
 
-local function UpdatePresets(event, slot)
+local function RefreshWatchDisplay(event, slot)
 	if event == "PLAYER_EQUIPMENT_CHANGED" and slot ~= INVSLOT_TRINKET1 and slot ~= INVSLOT_TRINKET2 then return end
 	if InCombatLockdown() then
-		B:RegisterEvent("PLAYER_REGEN_ENABLED", UpdatePresets)
+		B:RegisterEvent("PLAYER_REGEN_ENABLED", RefreshWatchDisplay)
 		return
 	end
-	B:UnregisterEvent("PLAYER_REGEN_ENABLED", UpdatePresets)
+	B:UnregisterEvent("PLAYER_REGEN_ENABLED", RefreshWatchDisplay)
 	presetSpells = A:GetAuraWatchPresetSpells()
-	for key, watch in pairs(presetContainers) do
-		SetWatchAuraSpells(watch.container, watch.group, presetSpells[key])
+	if A.watchEditing then
+		A:RefreshAuraWatchEditor()
+		return
 	end
-	A:RefreshAuraWatchEditor()
+	local settings = C.db.AuraWatch
+	local active = {}
+	wipe(watchCooldowns)
+	if settings.Enable then
+		for i, group in ipairs(A:GetAuraWatchGroups()) do
+			local ids = A:GetAuraWatchSpellIDs(group) or {}
+			local enabled = settings[group.key]
+			if not A:IsAuraWatchPreset(group.key) then enabled = #ids > 0 end
+			if enabled then
+				active[group.key] = true
+				UpdateWatchGroup(group, i, ids)
+			end
+		end
+	end
+	for key, watch in pairs(activeWatches) do
+		if not active[key] and not watch.mover.isDisable then
+			watch.mover.isDisable = true
+			watch.mover:Hide()
+			watch.holder:Hide()
+			DisableWatchAuraContainer(watch.container)
+		end
+	end
+	if #watchCooldowns > 0 then
+		UpdateCooldowns()
+		B:RegisterEvent("SPELL_UPDATE_COOLDOWN", UpdateCooldowns)
+		B:RegisterEvent("SPELL_UPDATE_CHARGES", UpdateCooldowns)
+		B:RegisterEvent("SPELLS_CHANGED", UpdateCooldowns)
+	else
+		B:UnregisterEvent("SPELL_UPDATE_COOLDOWN", UpdateCooldowns)
+		B:UnregisterEvent("SPELL_UPDATE_CHARGES", UpdateCooldowns)
+		B:UnregisterEvent("SPELLS_CHANGED", UpdateCooldowns)
+	end
+end
+
+function A:RefreshAuraWatch()
+	if self.watchDisplay then RefreshWatchDisplay() end
 end
 
 function A.BuildAuraWatch(event)
@@ -427,32 +538,11 @@ function A.BuildAuraWatch(event)
 	if not settings.PresetsInitialized then
 		settings.Enable, settings.PresetsInitialized = true, true
 	end
-	local groups = A:GetAuraWatchGroups()
-	if not settings.Enable then return end
-
+	A:GetAuraWatchGroups()
 	A.watchDisplay = CreateFrame("Frame", nil, UIParent)
 	A.watchDisplay:SetAllPoints()
 	RegisterStateDriver(A.watchDisplay, "visibility", "[petbattle] hide; show")
-	A.watchCooldowns = {}
-	presetSpells = A:GetAuraWatchPresetSpells()
-	for i, group in ipairs(groups) do
-		local ids = A:GetAuraWatchSpellIDs(group)
-		if A:IsAuraWatchPreset(group.key) then
-			if settings[group.key] then
-				group = CopyTable(group)
-				local container = CreateWatchGroup(group, i, ids)
-				presetContainers[group.key] = {container = container, group = group}
-			end
-		elseif ids and #ids > 0 then
-			CreateWatchGroup(group, i, ids)
-		end
-	end
-	B:RegisterEvent("ACTIVE_PLAYER_SPECIALIZATION_CHANGED", UpdatePresets)
-	B:RegisterEvent("PLAYER_EQUIPMENT_CHANGED", UpdatePresets)
-	if #A.watchCooldowns > 0 then
-		UpdateCooldowns()
-		B:RegisterEvent("SPELL_UPDATE_COOLDOWN", UpdateCooldowns)
-		B:RegisterEvent("SPELL_UPDATE_CHARGES", UpdateCooldowns)
-		B:RegisterEvent("SPELLS_CHANGED", UpdateCooldowns)
-	end
+	B:RegisterEvent("ACTIVE_PLAYER_SPECIALIZATION_CHANGED", RefreshWatchDisplay)
+	B:RegisterEvent("PLAYER_EQUIPMENT_CHANGED", RefreshWatchDisplay)
+	RefreshWatchDisplay()
 end
