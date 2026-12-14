@@ -128,6 +128,14 @@ local function AddSlider(menu, label, group, key, low, high)
 	end)
 end
 
+local function AddHideSpellOption(menu, label, group, spellID, style)
+	menu:CreateCheckbox(label, function() return style.hidden end, function()
+		style.hidden = not style.hidden
+		A:SaveAuraWatchRule(group.key, spellID, style)
+		RefreshEditor()
+	end)
+end
+
 local function OpenGroupMenu(button, group)
 	MenuUtil.CreateContextMenu(button, function(_, menu)
 		local isPreset = A:IsAuraWatchPreset(group.key)
@@ -146,6 +154,14 @@ local function OpenGroupMenu(button, group)
 			menu:CreateCheckbox(L["AuraWatch Show Preset"], function() return settings[key] end, function()
 				settings[key] = not settings[key]
 			end)
+			local _, overflow = A:GetAuraWatchSpellIDs(group, true)
+			if #overflow > 0 then
+				local submenu = menu:CreateButton(L["AuraWatch Hide Other Preset Spells"])
+				for _, id in ipairs(overflow) do
+					local name = C_Spell.GetSpellName(id) or tostring(id)
+					AddHideSpellOption(submenu, name, group, id, A:GetAuraWatchRule(key, id))
+				end
+			end
 		else
 			if group.kind ~= 3 then
 				SelectGroupField(menu, L["AuraWatch Unit"], group, "unit", {PLAYER, TARGET, L["AuraWatch Focus Unit"], PET})
@@ -212,12 +228,8 @@ local function OpenSpellMenu(button)
 				RefreshEditor()
 			end)
 		end)
-		if A:IsAuraWatchPreset(group.key) then
-			menu:CreateCheckbox(L["AuraWatch Hide Spell"], function() return style.hidden end, function()
-				style.hidden = not style.hidden
-				A:SaveAuraWatchRule(group.key, spellID, style)
-				RefreshEditor()
-			end)
+		if button.isBuiltIn then
+			AddHideSpellOption(menu, L["AuraWatch Hide Spell"], group, spellID, style)
 			return
 		end
 		menu:CreateButton(RED_FONT_COLOR:WrapTextInColorCode(L["AuraWatch Remove Spell"]), function()
@@ -230,7 +242,7 @@ local function OpenSpellMenu(button)
 			end
 			group.spells = table.concat(ids, ",")
 			local rules = C.db.AuraWatchRules[group.key]
-			if rules then rules[spellID] = nil end
+			if rules and not A:IsAuraWatchPreset(group.key) then rules[spellID] = nil end
 			RefreshEditor()
 		end)
 	end)
@@ -253,7 +265,7 @@ local function CreateView()
 	view.addButton:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	view.addButton:RegisterForDrag("LeftButton")
 	view.addButton:SetScript("OnClick", function(self, button)
-		if button == "RightButton" or A:IsAuraWatchPreset(view.group.key) then
+		if button == "RightButton" then
 			OpenGroupMenu(self, view.group)
 		else
 			AddSpells(view.group)
@@ -271,8 +283,7 @@ local function CreateView()
 	view.addButton:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 		GameTooltip:SetText(view.group.name, 1, .8, 0)
-		local tip = A:IsAuraWatchPreset(view.group.key) and "AuraWatch Preset Button Tip" or "AuraWatch Add Button Tip"
-		GameTooltip:AddLine(L[tip], .6, .8, 1, true)
+		GameTooltip:AddLine(L["AuraWatch Add Button Tip"], .6, .8, 1, true)
 		GameTooltip:Show()
 	end)
 	view.addButton:SetScript("OnLeave", HideTooltip)
@@ -302,7 +313,8 @@ RefreshEditor = function()
 		view.addButton.vertical:SetSize(thickness, length)
 		view.addButton:ClearAllPoints()
 		view.addButton:SetPoint(direction.anchor, view, direction.anchor, -direction.x * buttonOffset, -direction.y * buttonOffset)
-		local ids = A:GetAuraWatchSpellIDs(group, true) or {}
+		local ids, _, manual = A:GetAuraWatchSpellIDs(group, true)
+		ids = ids or {}
 		for i, id in ipairs(ids) do
 			local icon = view.icons[i]
 			if not icon then
@@ -320,8 +332,9 @@ RefreshEditor = function()
 				view.icons[i] = icon
 			end
 			icon.group, icon.spellID = group, tonumber(id)
+			icon.isBuiltIn = manual and not manual[icon.spellID]
 			local style = A:GetAuraWatchRule(group.key, icon.spellID)
-			local hidden = A:IsAuraWatchPreset(group.key) and style.hidden
+			local hidden = icon.isBuiltIn and style.hidden
 			icon.Icon:SetTexture(C_Spell.GetSpellTexture(icon.spellID) or 134400)
 			icon:SetAlpha(hidden and .45 or 1)
 			icon:SetSize(size, size)

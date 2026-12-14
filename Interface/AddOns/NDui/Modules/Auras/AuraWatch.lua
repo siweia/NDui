@@ -98,18 +98,39 @@ function A:IsAuraWatchPreset(key)
 end
 
 function A:GetAuraWatchSpellIDs(group, includeHidden)
-	if self:IsAuraWatchPreset(group.key) then
-		local ids = (presetSpells or self:GetAuraWatchPresetSpells())[group.key]
-		local rules = C.db.AuraWatchRules[group.key]
-		if includeHidden or not rules then return ids end
-		local visible = {}
-		for _, id in ipairs(ids) do
-			local rule = rules[id]
-			if not rule or rule.hidden ~= true then visible[#visible + 1] = id end
+	local manual, _, manualIDs = self:ParseAuraWatchSpells(group.spells)
+	if not self:IsAuraWatchPreset(group.key) then return manualIDs end
+	manual, manualIDs = manual or {}, manualIDs or {}
+
+	local presetIDs = (presetSpells or self:GetAuraWatchPresetSpells())[group.key]
+	local rules = C.db.AuraWatchRules[group.key]
+	-- Reserve space for manual spells, including IDs also supplied by the preset.
+	local presetLimit = MAX_SPELLS - #manualIDs
+	local selected, count = {}, 0
+	for _, id in ipairs(presetIDs) do
+		if count >= presetLimit then break end
+		local rule = rules and rules[id]
+		if not manual[id] and not (rule and rule.hidden == true) then
+			selected[id] = true
+			count = count + 1
 		end
-		return visible
 	end
-	return select(3, self:ParseAuraWatchSpells(group.spells))
+
+	local ids, overflow = {}, {}
+	for _, id in ipairs(presetIDs) do
+		if selected[id] then
+			ids[#ids + 1] = id
+		elseif includeHidden and not manual[id] then
+			if count < presetLimit then
+				ids[#ids + 1] = id
+				count = count + 1
+			else
+				overflow[#overflow + 1] = id
+			end
+		end
+	end
+	for _, id in ipairs(manualIDs) do ids[#ids + 1] = tonumber(id) end
+	return ids, overflow, manual
 end
 
 local function NewGroup(key, index)
@@ -170,7 +191,8 @@ function A:GetAuraWatchGroups()
 			group.name, group.direction = L[preset.label], preset.direction
 			groups[key] = group
 		end
-		group.unit, group.kind, group.mine, group.spells = preset.unit, preset.kind, preset.mine, ""
+		group.unit, group.kind, group.mine = preset.unit, preset.kind, preset.mine
+		group.spells = group.spells or ""
 		ordered[#ordered + 1] = group
 	end
 	return ordered
