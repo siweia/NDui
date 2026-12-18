@@ -58,7 +58,7 @@ local function AddSpells(group)
 			UIErrorsFrame:AddMessage(L["AuraWatch Invalid IDs"])
 			return
 		end
-		local _, _, merged = A:ParseAuraWatchSpells(group.spells..","..table.concat(added, ","))
+		local _, _, merged = A:ParseAuraWatchSpells(group.spells..","..table.concat(added, ","), group.key)
 		if not merged or #merged > A.watchLimit then
 			UIErrorsFrame:AddMessage(L["AuraWatch Spell Limit"])
 			return
@@ -136,6 +136,13 @@ local function AddHideSpellOption(menu, label, group, spellID, style)
 	end)
 end
 
+local function GetWatchSpellName(group, spellID)
+	if group.key == "PresetRaid" and spellID == A.raidBloodlust.spellID then
+		return L["AuraWatch Bloodlust"]
+	end
+	return C_Spell.GetSpellName(spellID) or tostring(spellID)
+end
+
 local function OpenGroupMenu(button, group)
 	MenuUtil.CreateContextMenu(button, function(_, menu)
 		local isPreset = A:IsAuraWatchPreset(group.key)
@@ -158,7 +165,7 @@ local function OpenGroupMenu(button, group)
 			if #overflow > 0 then
 				local submenu = menu:CreateButton(L["AuraWatch Hide Other Preset Spells"])
 				for _, id in ipairs(overflow) do
-					local name = C_Spell.GetSpellName(id) or tostring(id)
+					local name = GetWatchSpellName(group, id)
 					AddHideSpellOption(submenu, name, group, id, A:GetAuraWatchRule(key, id))
 				end
 			end
@@ -204,6 +211,9 @@ end
 local function ShowSpellTooltip(icon)
 	GameTooltip:SetOwner(icon, "ANCHOR_RIGHT")
 	GameTooltip:SetSpellByID(icon.spellID)
+	if icon.group.key == "PresetRaid" and icon.spellID == A.raidBloodlust.spellID then
+		GameTooltip:AddLine(L["AuraWatch Bloodlust"], 1, .8, 0)
+	end
 	GameTooltip:Show()
 end
 
@@ -215,7 +225,7 @@ local function OpenSpellMenu(button)
 	local group, spellID = button.group, button.spellID
 	local style = A:GetAuraWatchRule(group.key, spellID)
 	MenuUtil.CreateContextMenu(button, function(_, menu)
-		menu:CreateTitle(C_Spell.GetSpellName(spellID) or tostring(spellID))
+		menu:CreateTitle(GetWatchSpellName(group, spellID))
 		menu:CreateCheckbox(L["AuraWatch Highlight"], function() return style.glow end, function()
 			style.glow = not style.glow
 			A:SaveAuraWatchRule(group.key, spellID, style)
@@ -233,7 +243,7 @@ local function OpenSpellMenu(button)
 			return
 		end
 		menu:CreateButton(RED_FONT_COLOR:WrapTextInColorCode(L["AuraWatch Remove Spell"]), function()
-			local _, _, ids = A:ParseAuraWatchSpells(group.spells)
+			local _, _, ids = A:ParseAuraWatchSpells(group.spells, group.key)
 			for index, id in ipairs(ids) do
 				if tonumber(id) == spellID then
 					table.remove(ids, index)

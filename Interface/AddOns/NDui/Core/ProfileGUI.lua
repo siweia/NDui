@@ -534,7 +534,7 @@ local function importAuraWatchGroup(key, unit, kind, mine, direction, size, font
 	if not spacing or spacing % 1 ~= 0 or spacing < 0 or spacing > A.watchMaxSpacing then
 		spacing = A.watchDefaultSpacing
 	end
-	local _, normalized, ordered = A:ParseAuraWatchSpells(spells or "")
+	local _, normalized, ordered = A:ParseAuraWatchSpells(spells or "", key)
 	if not ordered or #ordered > A.watchLimit then return end
 	local decoded = B:Decode(name)
 	if decoded == "" or #decoded > 240 then return end

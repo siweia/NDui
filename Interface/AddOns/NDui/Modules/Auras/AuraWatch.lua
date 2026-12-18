@@ -44,6 +44,8 @@ local presetGroups = {
 		direction = 1, frame = "oUF_Player", x = -200, y = 350, offset = 8},
 	{key = "PresetTrinket", label = "AuraWatch Trinket Buffs", unit = 1, kind = 1, mine = false,
 		direction = 1, frame = "oUF_Player", x = -200, y = 426, offset = 84},
+	{key = "PresetRaid", label = "AuraWatch Raid Buffs", unit = 1, kind = 1, mine = false,
+		direction = 1, frame = "oUF_Player", x = -200, y = 502, offset = 160},
 }
 local presetsByKey = {}
 local activeWatches = {}
@@ -72,15 +74,17 @@ for _, group in ipairs(watchGroups) do
 	end
 end
 
-function A:ParseAuraWatchSpells(text)
+function A:ParseAuraWatchSpells(text, groupKey)
 	if type(text) ~= "string" or #text > 999 then return end
 	text = text:gsub("，", ",")
 
+	local bloodlust = groupKey == "PresetRaid" and self.raidBloodlust
 	local spellIDs, ordered = {}, {}
 	for value in text:gmatch("[^,%s]+") do
 		if not value:match("^%d+$") then return end
 		local spellID = tonumber(value)
 		if spellID < 1 or spellID > 2147483647 then return end
+		if bloodlust and bloodlust.auraIDs[spellID] then spellID = bloodlust.spellID end
 		if not spellIDs[spellID] then
 			spellIDs[spellID] = true
 			ordered[#ordered + 1] = tostring(spellID)
@@ -98,7 +102,7 @@ function A:IsAuraWatchPreset(key)
 end
 
 function A:GetAuraWatchSpellIDs(group, includeHidden)
-	local manual, _, manualIDs = self:ParseAuraWatchSpells(group.spells)
+	local manual, _, manualIDs = self:ParseAuraWatchSpells(group.spells, group.key)
 	if not self:IsAuraWatchPreset(group.key) then return manualIDs end
 	manual, manualIDs = manual or {}, manualIDs or {}
 
@@ -151,6 +155,13 @@ end
 
 function A:GetAuraWatchGroups()
 	local groups, settings = C.db.AuraWatchGroups, C.db.AuraWatch
+	local raidRules = C.db.AuraWatchRules.PresetRaid
+	if raidRules and raidRules[178207] then
+		-- Keep the Bloodlust rule when both previously separate slots were customized.
+		local bloodlustID = self.raidBloodlust.spellID
+		raidRules[bloodlustID] = raidRules[bloodlustID] or raidRules[178207]
+		raidRules[178207] = nil
+	end
 	if not settings.CustomGroups then
 		for _, legacy in ipairs(watchGroups) do
 			local key = legacy.key
@@ -346,6 +357,7 @@ local function SetWatchAuraSpells(container, group, spellIDs)
 	local order = {}
 	local filter = filters[group.kind]
 	if group.mine then filter = filter.."|PLAYER" end
+	local bloodlust = group.key == "PresetRaid" and A.raidBloodlust
 	for i, id in ipairs(spellIDs) do
 		local spellID = tonumber(id)
 		local key = "Spell"..id
@@ -356,10 +368,11 @@ local function SetWatchAuraSpells(container, group, spellIDs)
 			if not previous[key] then container:SetAuraGroupMaxFrameCount(key, 1) end
 		else
 			local appearance = A:GetAuraWatchRule(group.key, spellID)
+			local spellFilter = bloodlust and spellID == bloodlust.spellID and bloodlust.auraIDs or {[spellID] = true}
 			container:AddAuraGroup(key, filter, {
 				maxFrameCount = 1,
 				initializeFrame = function(button) CreateWatchButton(button, group, appearance, true) end,
-				candidateFilters = {includeSpellIDs = {[spellID] = true}},
+				candidateFilters = {includeSpellIDs = spellFilter},
 				layout = layout,
 			})
 			container.watchAuraGroups[key] = appearance

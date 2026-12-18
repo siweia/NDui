@@ -2,6 +2,32 @@ local _, ns = ...
 local B = unpack(ns)
 local A = B:GetModule("Auras")
 
+-- Use Bloodlust for the editor icon. The container displays the active variant.
+A.raidBloodlust = {
+	spellID = 2825,
+	auraIDs = {
+		[2825] = true, -- Bloodlust
+		[32182] = true, -- Heroism
+		[80353] = true, -- Time Warp
+		[264667] = true, -- Primal Rage
+		[390386] = true, -- Fury of the Aspects
+		[466904] = true, -- Harrier's Cry
+		[90355] = true, -- Ancient Hysteria
+		[160452] = true, -- Netherwinds
+		[146555] = true, -- Drums of Rage
+		[178207] = true, -- Drums of Fury
+		[230935] = true, -- Drums of the Mountain
+		[256740] = true, -- Drums of the Maelstrom
+		[292686] = true, -- Mallet of Thunderous Skins
+		[309658] = true, -- Drums of Deathly Ferocity
+		[381301] = true, -- Feral Hide Drums
+		[441076] = true, -- Timeless Drums
+		[444257] = true, -- Thunderous Drums
+		[1243972] = true, -- Void-Touched Drums
+	},
+}
+local raidAuras = {A.raidBloodlust.spellID, 1022, 6940, 1044, 29166, 10060, 33206}
+
 -- Retail 12.1.7.71263 SpellEffect and SimulationCraft. List applied auras in display order.
 local specializationAuras = {
 	-- Death Knight
@@ -105,5 +131,6 @@ function A:GetAuraWatchPresetSpells()
 		PresetTarget = auras.debuffs or {},
 		PresetPlayer = auras.buffs or {},
 		PresetTrinket = equippedAuras,
+		PresetRaid = raidAuras,
 	}
 end
