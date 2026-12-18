@@ -176,6 +176,7 @@ G.DefaultSettings = {
 	},
 	AuraWatchGroups = {},
 	AuraWatchRules = {},
+	ChannelTicks = {},
 	UFs = {
 		Enable = true,
 		Portrait = true,
@@ -670,6 +671,7 @@ G.TextureList = {
 local ignoredTable = {
 	["AuraWatchGroups"] = true,
 	["AuraWatchRules"] = true,
+	["ChannelTicks"] = true,
 	["Mover"] = true,
 	["TempAnchor"] = true,
 }

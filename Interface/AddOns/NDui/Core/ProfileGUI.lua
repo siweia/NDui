@@ -410,6 +410,10 @@ function G:ExportGUIData()
 					if rule.hidden == true then text = text..":true" end
 				end
 			end
+		elseif KEY == "ChannelTicks" then
+			for spellID, count in pairs(VALUE) do
+				text = text..";ChannelTicks:"..spellID..":"..count
+			end
 		elseif type(VALUE) == "table" then
 			for key, value in pairs(VALUE) do
 				if type(value) == "table" then
@@ -514,6 +518,7 @@ local function reloadDefaultSettings()
 		end
 	end
 	wipe(C.db.AuraWatchRules)
+	wipe(C.db.ChannelTicks)
 	for key in pairs(C.db.AuraWatchGroups) do
 		C.db.Mover["NDuiAuraWatch"..key] = nil
 	end
@@ -576,6 +581,12 @@ function G:ImportGUIData()
 			importAuraWatchGroup(select(2, strsplit(":", option)))
 		elseif key == "AuraWatchStyle" then
 			importAuraWatchStyle(select(2, strsplit(":", option)))
+		elseif key == "ChannelTicks" then
+			local spellID, count = tonumber(value), tonumber(arg1)
+			if spellID and spellID > 0 and spellID <= 99999999 and spellID % 1 == 0
+				and count and count >= 0 and count <= 99 and count % 1 == 0 then
+				C.db.ChannelTicks[spellID] = count
+			end
 		elseif key == "AuraWatchRules" then
 			local _, group, spell, _, _, _, _, glow, _, _, label = strsplit(":", option)
 			importAuraWatchStyle(group, spell, glow, label)

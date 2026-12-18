@@ -28,12 +28,16 @@ local channelingTicks = {
 	[356995] = 3,	-- 裂解，龙希尔
 }
 
+function UF:GetChannelTickCount(spellID)
+	return C.db["ChannelTicks"][spellID] or channelingTicks[spellID]
+end
+
 function UF:Castbar_Start(unit, spellID, notInterruptible)
 	UF.UpdateCastBarColor(self, unit, spellID, notInterruptible)
 	if unit ~= "player" then return end
 	local count = 0
 	if not B:IsSecretValue(spellID) and spellID then
-		count = channelingTicks[spellID] or 0
+		count = UF:GetChannelTickCount(spellID) or 0
 	end
 	B:CreateAndUpdateBarTicks(self, self.castTicks, count)
 end

@@ -873,6 +873,51 @@ local function createOptionSwatch(parent, name, key, value, x, y)
 	swatch.__default = G.DefaultSettings[key][value]
 end
 
+local function createChannelTickOptions(parent, offset, UF)
+	createOptionTitle(parent, L["Custom Channel Ticks"], offset)
+	local spell = G:CreateEditbox(parent, L["Channel Tick Spell ID"], 30, offset-55, L["ID Intro"], 90, 25)
+	spell:SetNumeric(true)
+	spell:SetMaxLetters(8)
+	local ticks = G:CreateEditbox(parent, L["Channel Tick Count"], 140, offset-55, L["Channel Tick Count Tip"], 90, 25)
+	ticks:SetNumeric(true)
+	ticks:SetMaxLetters(2)
+
+	local function refreshCount()
+		local spellID = tonumber(spell:GetText())
+		local count = spellID and UF:GetChannelTickCount(spellID)
+		ticks:SetText(count and tostring(count) or "")
+	end
+	spell:SetScript("OnTextChanged", refreshCount)
+
+	local function updateCount(reset)
+		local spellID = tonumber(spell:GetText())
+		if not spellID or spellID < 1 or spellID ~= floor(spellID) or not GetSpellName(spellID) then
+			UIErrorsFrame:AddMessage(DB.InfoColor..L["Incorrect SpellID"])
+			return
+		end
+		local count
+		if not reset then
+			count = tonumber(ticks:GetText())
+			if not count or count < 0 or count > 99 or count ~= floor(count) then
+				UIErrorsFrame:AddMessage(DB.InfoColor..L["Channel Tick Count Tip"])
+				return
+			end
+		end
+		C.db["ChannelTicks"][spellID] = count
+		spell:ClearFocus()
+		ticks:ClearFocus()
+		refreshCount()
+	end
+
+	local save = B.CreateButton(parent, 90, 25, SAVE)
+	save:SetPoint("TOP", spell, "BOTTOM", 0, -8)
+	save:SetScript("OnClick", function() updateCount(false) end)
+	ticks:SetScript("OnEnterPressed", function() updateCount(false) end)
+	local reset = B.CreateButton(parent, 90, 25, RESET)
+	reset:SetPoint("TOP", ticks, "BOTTOM", 0, -8)
+	reset:SetScript("OnClick", function() updateCount(true) end)
+end
+
 function G:SetupCastbar(parent)
 	local guiName = "NDuiGUI_CastbarSetup"
 	toggleExtraGUI(guiName)
@@ -880,6 +925,7 @@ function G:SetupCastbar(parent)
 
 	local panel = createExtraGUI(parent, guiName, L["Castbar Settings"].."*")
 	local scroll = G:CreateScroll(panel, 260, 540)
+	scroll.child:SetHeight(830)
 
 	createOptionTitle(scroll.child, L["Castbar Colors"], -10)
 	createOptionSwatch(scroll.child, L["PlayerCastingColor"], "UFs", "OwnCastColor", 40, -40)
@@ -925,6 +971,7 @@ function G:SetupCastbar(parent)
 		end
 	end
 	createOptionGroup(scroll.child, L["Player Castbar"], -150, "Player", updatePlayerCastbar)
+	createChannelTickOptions(scroll.child, -325, UF)
 
 	local function updateTargetCastbar()
 		local castbar = _G.oUF_Target and _G.oUF_Target.Castbar
@@ -936,7 +983,7 @@ function G:SetupCastbar(parent)
 			castbar.mover:SetSize(width+height+5, height+5)
 		end
 	end
-	createOptionGroup(scroll.child, L["Target Castbar"], -350, "Target", updateTargetCastbar)
+	createOptionGroup(scroll.child, L["Target Castbar"], -460, "Target", updateTargetCastbar)
 
 	local function updateFocusCastbar()
 		local castbar = _G.oUF_Focus and _G.oUF_Focus.Castbar
@@ -948,7 +995,7 @@ function G:SetupCastbar(parent)
 			castbar.mover:SetSize(width+height+5, height+5)
 		end
 	end
-	createOptionGroup(scroll.child, L["Focus Castbar"], -550, "Focus", updateFocusCastbar)
+	createOptionGroup(scroll.child, L["Focus Castbar"], -660, "Focus", updateFocusCastbar)
 
 	panel:HookScript("OnHide", function()
 		local playerCB = _G.oUF_Player and _G.oUF_Player.Castbar
