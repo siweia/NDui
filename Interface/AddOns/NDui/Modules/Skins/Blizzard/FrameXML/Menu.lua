@@ -14,6 +14,31 @@ local function skinMenuAttachments(compositor)
 	end
 end
 
+local function skinMenuSlider(compositor, _, template)
+	if template ~= "MinimalSliderWithSteppersTemplate" then return end
+
+	local attachments = compositor.attachments
+	local slider = attachments[#attachments]
+	-- The compositor resets the wrapper when pooling it, but keeps its children.
+	if slider and not slider.Slider.styled then
+		B.ReskinStepperSlider(slider, true)
+		slider.Slider.styled = true
+	end
+end
+
+local function skinMenuDivider(frame)
+	-- Keep the original texture's height for layout. Both textures are pooled with the row.
+	local divider = frame:GetRegions()
+	if not divider or not divider:IsObjectType("Texture") then return end
+
+	divider:SetTexture(nil)
+	local line = frame:AttachTexture()
+	line:SetPoint("LEFT", divider)
+	line:SetPoint("RIGHT", divider)
+	line:SetHeight(C.mult)
+	line:SetColorTexture(1, 1, 1, .2)
+end
+
 local function hideCheckbox(compositor)
 	local box = checkboxes[compositor.target]
 	if box then box:Hide() end
@@ -108,7 +133,9 @@ tinsert(C.defaultThemes, function()
 	hooksecurefunc(menuManagerProxy, "OpenMenu", setupMenu)
 	hooksecurefunc(menuManagerProxy, "OpenContextMenu", setupMenu)
 	hooksecurefunc(CompositorMixin, "AttachTexture", skinMenuAttachments)
+	hooksecurefunc(CompositorMixin, "AttachTemplate", skinMenuSlider)
 	hooksecurefunc(CompositorMixin, "Detach", hideCheckbox)
+	hooksecurefunc(MenuVariants, "CreateDivider", skinMenuDivider)
 	hooksecurefunc(MenuVariants, "CreateCheckbox", skinCheckbox)
 	hooksecurefunc(MenuVariants, "CreateRadio", skinCheckbox)
 	hooksecurefunc(MenuTemplates, "SetHierarchyEnabled", hideInactiveCheckbox)
