@@ -873,49 +873,133 @@ local function createOptionSwatch(parent, name, key, value, x, y)
 	swatch.__default = G.DefaultSettings[key][value]
 end
 
-local function createChannelTickOptions(parent, offset, UF)
-	createOptionTitle(parent, L["Custom Channel Ticks"], offset)
-	local spell = G:CreateEditbox(parent, L["Channel Tick Spell ID"], 30, offset-55, L["ID Intro"], 90, 25)
-	spell:SetNumeric(true)
-	spell:SetMaxLetters(8)
-	local ticks = G:CreateEditbox(parent, L["Channel Tick Count"], 140, offset-55, L["Channel Tick Count Tip"], 90, 25)
-	ticks:SetNumeric(true)
-	ticks:SetMaxLetters(2)
+local function createChannelTickOptions(parent, UF)
+	local button = B.CreateButton(parent, 200, 26, L["Manage Channel Ticks"])
+	button:SetPoint("TOP", 0, -330)
 
-	local function refreshCount()
-		local spellID = tonumber(spell:GetText())
-		local count = spellID and UF:GetChannelTickCount(spellID)
-		ticks:SetText(count and tostring(count) or "")
+	local labels = MinimalSliderWithSteppersMixin.Label
+	local formatters = {
+		[labels.Right] = function(value) return tostring(B:Round(value)) end,
+		[labels.Min] = function() return "0" end,
+		[labels.Max] = function() return "20" end,
+	}
+
+	local function tickText(label, count)
+		return format("%s  |cffffd100%d|r", label, count)
 	end
-	spell:SetScript("OnTextChanged", refreshCount)
 
-	local function updateCount(reset)
-		local spellID = tonumber(spell:GetText())
-		if not spellID or spellID < 1 or spellID ~= floor(spellID) or not GetSpellName(spellID) then
-			UIErrorsFrame:AddMessage(DB.InfoColor..L["Incorrect SpellID"])
-			return
+	local function addTickSlider(menu, spellID, label)
+		local default = UF.DefaultChannelTicks[spellID]
+		local count = UF:GetChannelTickCount(spellID)
+		local isNew = count == nil
+		local fontString
+		if label then
+			menu = menu:CreateButton(tickText(label, count))
+			menu:AddInitializer(function(frame) fontString = frame.fontString end)
+			menu:AddResetter(function() fontString = nil end)
 		end
-		local count
-		if not reset then
-			count = tonumber(ticks:GetText())
-			if not count or count < 0 or count > 99 or count ~= floor(count) then
-				UIErrorsFrame:AddMessage(DB.InfoColor..L["Channel Tick Count Tip"])
-				return
+
+		local function setCount(_, value)
+			count = B:Round(value)
+			if isNew then return end
+			C.db.ChannelTicks[spellID] = count ~= default and count or nil
+			if label then
+				local text = tickText(label, count)
+				MenuUtil.SetElementText(menu, text)
+				if fontString then fontString:SetTextToFit(text) end
 			end
 		end
-		C.db["ChannelTicks"][spellID] = count
-		spell:ClearFocus()
-		ticks:ClearFocus()
-		refreshCount()
+
+		menu:CreateTitle(label and L["Channel Tick Count"] or GetSpellName(spellID))
+		local row = menu:CreateFrame()
+		row:AddInitializer(function(frame)
+			local slider = frame:AttachTemplate("MinimalSliderWithSteppersTemplate")
+			slider:SetPoint("TOPLEFT")
+			slider:SetSize(150, 25)
+			slider:Init(min(count or 0, 20), 0, 20, 20, formatters)
+			slider:RegisterCallback("OnValueChanged", setCount, frame)
+			frame.tickSlider = slider
+			return 185, 42
+		end)
+		row:AddResetter(function(frame)
+			local slider = frame.tickSlider
+			slider:UnregisterCallback("OnValueChanged", frame)
+			slider:Release()
+			frame.tickSlider = nil
+		end)
+
+		menu:CreateDivider()
+		if isNew then
+			menu:CreateButton(L["Add Channel Spell"], function()
+				C.db.ChannelTicks[spellID] = count or 0
+			end)
+		else
+			local action = default and format(L["Reset Channel Ticks"], default) or RED_FONT_COLOR:WrapTextInColorCode(L["Delete Channel Spell"])
+			menu:CreateButton(action, function()
+				C.db.ChannelTicks[spellID] = nil
+			end)
+		end
 	end
 
-	local save = B.CreateButton(parent, 90, 25, SAVE)
-	save:SetPoint("TOP", spell, "BOTTOM", 0, -8)
-	save:SetScript("OnClick", function() updateCount(false) end)
-	ticks:SetScript("OnEnterPressed", function() updateCount(false) end)
-	local reset = B.CreateButton(parent, 90, 25, RESET)
-	reset:SetPoint("TOP", ticks, "BOTTOM", 0, -8)
-	reset:SetScript("OnClick", function() updateCount(true) end)
+	StaticPopupDialogs["NDUI_ADD_CHANNEL_SPELL"] = {
+		text = L["Channel Tick Spell ID"],
+		button1 = OKAY,
+		button2 = CANCEL,
+		hasEditBox = true,
+		whileDead = true,
+		timeout = 0,
+		hideOnEscape = true,
+		enterClicksFirstButton = true,
+		OnShow = function(self)
+			self.EditBox:SetMaxLetters(8)
+			self.EditBox:SetText("")
+			self.EditBox:SetFocus()
+		end,
+		OnAccept = function(self)
+			local spellID = tonumber(strmatch(self.EditBox:GetText(), "^%d+$"))
+			if not spellID or spellID < 1 or not GetSpellName(spellID) then
+				UIErrorsFrame:AddMessage(DB.InfoColor..L["Incorrect SpellID"])
+				return
+			end
+			MenuUtil.CreateContextMenu(button, function(_, menu)
+				addTickSlider(menu, spellID)
+			end)
+		end,
+	}
+
+	button:SetScript("OnClick", function()
+		MenuUtil.CreateContextMenu(button, function(_, menu)
+			menu:SetScrollMode(440)
+			menu:CreateButton(L["Add Channel Spell"], function()
+				StaticPopup_Show("NDUI_ADD_CHANNEL_SPELL")
+			end)
+			menu:CreateDivider()
+			menu:CreateTitle(L["Channel Tick Count Tip"])
+
+			local ids, names = {}, {}
+			for id in pairs(UF.DefaultChannelTicks) do
+				tinsert(ids, id)
+			end
+			for id in pairs(C.db.ChannelTicks) do
+				if not UF.DefaultChannelTicks[id] then tinsert(ids, id) end
+			end
+			for _, id in ipairs(ids) do names[id] = GetSpellName(id) or UNKNOWN end
+			table.sort(ids, function(a, b)
+				if names[a] == names[b] then return a < b end
+				return names[a] < names[b]
+			end)
+
+			for i, id in ipairs(ids) do
+				local name = names[id]
+				if name == UNKNOWN or name == names[ids[i-1]] or name == names[ids[i+1]] then
+					name = name.." |cff999999"..id.."|r"
+				end
+				local icon = GetSpellTexture(id) or 134400
+				local label = format("|T%d:16:16:0:0:64:64:5:59:5:59|t %s", icon, name)
+				addTickSlider(menu, id, label)
+			end
+		end)
+	end)
 end
 
 function G:SetupCastbar(parent)
@@ -925,7 +1009,7 @@ function G:SetupCastbar(parent)
 
 	local panel = createExtraGUI(parent, guiName, L["Castbar Settings"].."*")
 	local scroll = G:CreateScroll(panel, 260, 540)
-	scroll.child:SetHeight(830)
+	scroll.child:SetHeight(760)
 
 	createOptionTitle(scroll.child, L["Castbar Colors"], -10)
 	createOptionSwatch(scroll.child, L["PlayerCastingColor"], "UFs", "OwnCastColor", 40, -40)
@@ -971,7 +1055,7 @@ function G:SetupCastbar(parent)
 		end
 	end
 	createOptionGroup(scroll.child, L["Player Castbar"], -150, "Player", updatePlayerCastbar)
-	createChannelTickOptions(scroll.child, -325, UF)
+	createChannelTickOptions(scroll.child, UF)
 
 	local function updateTargetCastbar()
 		local castbar = _G.oUF_Target and _G.oUF_Target.Castbar
@@ -983,7 +1067,7 @@ function G:SetupCastbar(parent)
 			castbar.mover:SetSize(width+height+5, height+5)
 		end
 	end
-	createOptionGroup(scroll.child, L["Target Castbar"], -460, "Target", updateTargetCastbar)
+	createOptionGroup(scroll.child, L["Target Castbar"], -380, "Target", updateTargetCastbar)
 
 	local function updateFocusCastbar()
 		local castbar = _G.oUF_Focus and _G.oUF_Focus.Castbar
@@ -995,7 +1079,7 @@ function G:SetupCastbar(parent)
 			castbar.mover:SetSize(width+height+5, height+5)
 		end
 	end
-	createOptionGroup(scroll.child, L["Focus Castbar"], -660, "Focus", updateFocusCastbar)
+	createOptionGroup(scroll.child, L["Focus Castbar"], -580, "Focus", updateFocusCastbar)
 
 	panel:HookScript("OnHide", function()
 		local playerCB = _G.oUF_Player and _G.oUF_Player.Castbar
