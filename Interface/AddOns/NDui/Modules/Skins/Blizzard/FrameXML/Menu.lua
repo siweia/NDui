@@ -1,5 +1,57 @@
 local _, ns = ...
 local B, C, L, DB = unpack(ns)
+local r, g, b = DB.r, DB.g, DB.b
+
+local checkboxes = {}
+local function skinMenuAttachments(compositor)
+	local attachments = compositor.attachments
+	if not attachments then return end
+
+	for _, texture in next, attachments do
+		if texture:IsObjectType("Texture") and texture:GetTexture() == 130940 and texture:GetRotation() == 0 then
+			B.SetupArrow(texture, "right")
+		end
+	end
+end
+
+local function hideCheckbox(compositor)
+	local box = checkboxes[compositor.target]
+	if box then box:Hide() end
+end
+
+-- MenuVariants passes the label first and the menu row second.
+local function skinCheckbox(_, button)
+	local texture = button.leftTexture1
+	if not texture then return end
+
+	local box = checkboxes[button]
+	if not box then
+		box = CreateFrame("Frame", nil, button, "BackdropTemplate")
+		box:SetSize(12, 12)
+		B.CreateBD(box, .25)
+
+		local mark = box:CreateTexture(nil, "ARTWORK")
+		mark:SetColorTexture(r, g, b, .6)
+		mark:SetInside()
+		box.mark = mark
+		checkboxes[button] = box
+	end
+
+	box:SetFrameLevel(button:GetFrameLevel() + 2)
+	box.mark:SetShown(button.leftTexture2 ~= nil)
+	texture:SetTexture(nil)
+	if button.leftTexture2 then button.leftTexture2:SetTexture(nil) end
+	box:ClearAllPoints()
+	box:SetPoint("CENTER", texture)
+	box:Show()
+end
+
+local function hideInactiveCheckbox(button)
+	local box = checkboxes[button]
+	if box and box:IsShown() and not button.leftTexture1:IsShown() then
+		box:Hide()
+	end
+end
 
 tinsert(C.defaultThemes, function()
 	if not C.db["Skins"]["BlizzardSkins"] then return end
@@ -55,4 +107,9 @@ tinsert(C.defaultThemes, function()
 
 	hooksecurefunc(menuManagerProxy, "OpenMenu", setupMenu)
 	hooksecurefunc(menuManagerProxy, "OpenContextMenu", setupMenu)
+	hooksecurefunc(CompositorMixin, "AttachTexture", skinMenuAttachments)
+	hooksecurefunc(CompositorMixin, "Detach", hideCheckbox)
+	hooksecurefunc(MenuVariants, "CreateCheckbox", skinCheckbox)
+	hooksecurefunc(MenuVariants, "CreateRadio", skinCheckbox)
+	hooksecurefunc(MenuTemplates, "SetHierarchyEnabled", hideInactiveCheckbox)
 end)
