@@ -6,7 +6,10 @@ local strsplit, ipairs = string.split, ipairs
 
 local hx = {
 	"部分反馈的问题修正；",
-	"界面美化更新。",
+	"重构了技能监控；",
+	"还原法术施法跳数，并支持自定义；",
+	"修正动作条翻页；",
+	"界面美化部分模块更新。",
 }
 
 local f
