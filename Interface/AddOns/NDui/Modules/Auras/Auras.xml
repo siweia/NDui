@@ -1,5 +1,8 @@
 <Ui xmlns="http://www.blizzard.com/wow/ui/">
 	<Script file="Auras.lua"/>
+	<Script file="AuraWatch.lua"/>
+	<Script file="AuraWatchPresets.lua"/>
+	<Script file="AuraWatchEditor.lua"/>
 	<Script file="Reminder.lua"/>
 	<Script file="Totems.lua"/>
 </Ui>

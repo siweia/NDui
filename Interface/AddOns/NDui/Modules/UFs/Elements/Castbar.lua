@@ -4,7 +4,7 @@ local UF = B:GetModule("UnitFrames")
 
 
 -- Channel tick counts from the classic castbar, indexed by spell rank ID.
-local channelingTicks = {
+UF.DefaultChannelTicks = {
 	--First Aid
 	[23567] = 8, --Warsong Gulch Runecloth Bandage
 	[23696] = 8, --Alterac Heavy Runecloth Bandage
@@ -100,6 +100,10 @@ local channelingTicks = {
 	[27022] = 6, --Volley(Rank 4)
 }
 
+function UF:GetChannelTickCount(spellID)
+	return C.db["ChannelTicks"][spellID] or self.DefaultChannelTicks[spellID]
+end
+
 function UF:Castbar_Start(unit, spellID, notInterruptible)
 	UF.UpdateCastBarColor(self, unit, spellID, notInterruptible)
 	if unit ~= "player" then return end
@@ -107,7 +111,7 @@ function UF:Castbar_Start(unit, spellID, notInterruptible)
 	self.channelTicks = self.channelTicks or {}
 	local numTicks = 0
 	if not B:IsSecretValue(spellID) and spellID then
-		numTicks = channelingTicks[spellID] or 0
+		numTicks = UF:GetChannelTickCount(spellID) or 0
 	end
 	B:CreateAndUpdateBarTicks(self, self.channelTicks, numTicks)
 end

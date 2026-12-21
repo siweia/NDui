@@ -169,6 +169,14 @@ G.DefaultSettings = {
 		DebuffsPerRow = 16,
 		CDAnimation = false,
 	},
+	AuraWatch = {
+		Enable = true,
+		PresetsInitialized = false,
+		CustomGroups = false,
+	},
+	AuraWatchGroups = {},
+	AuraWatchRules = {},
+	ChannelTicks = {},
 	UFs = {
 		Enable = true,
 		Portrait = true,
@@ -669,6 +677,9 @@ G.TextureList = {
 }
 
 local ignoredTable = {
+	["AuraWatchGroups"] = true,
+	["AuraWatchRules"] = true,
+	["ChannelTicks"] = true,
 	["Mover"] = true,
 	["TempAnchor"] = true,
 }
@@ -847,6 +858,14 @@ end
 
 local function setupBuffFrame()
 	G:SetupBuffFrame(guiPage[7])
+end
+
+local function setupAuraWatch()
+	B:GetModule("Auras"):ToggleAuraWatchEditor()
+end
+
+local function updateAuraWatch()
+	B:GetModule("Auras"):RefreshAuraWatch()
 end
 
 local function setupRaidAuras()
@@ -1381,6 +1400,8 @@ G.OptionList = { -- type, key, value, name, horizon, doubleline
 		{1, "Auras", "BuffFrame", HeaderTag..L["BuffFrame"], nil, setupBuffFrame, nil, L["BuffFrameTip"]},
 		{1, "Auras", "HideBlizBuff", L["HideBlizUI"], nil, nil, nil, L["HideBlizBuffTip"]},
 		{1, "Auras", "CDAnimation", L["CDAnimation"], true},
+		{},--blank
+		{1, "AuraWatch", "Enable", HeaderTag..L["AuraWatch"].."*", nil, setupAuraWatch, updateAuraWatch},
 		{},--blank
 		{1, "Auras", "Totems", HeaderTag..L["Enable Totembar"]},
 		{1, "Auras", "VerticalTotems", L["VerticalTotems"].."*", nil, nil, refreshTotemBar},
