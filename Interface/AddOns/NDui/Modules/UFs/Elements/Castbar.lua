@@ -83,7 +83,6 @@ UF.DefaultChannelTicks = {
 	[1510] = 6, --Volley(Rank 1)
 	[14294] = 6, --Volley(Rank 2)
 	[14295] = 6, --Volley(Rank 3)
-	[27022] = 6, --Volley(Rank 4)
 }
 
 function UF:GetChannelTickCount(spellID)
