@@ -964,13 +964,11 @@ function module:UpdateAllBags()
 end
 
 function module:OpenBags()
-	OpenAllBags(true)
+	cargBags:SetBagsShown(true)
 end
 
 function module:CloseBags()
-	if self.Bags and self.Bags:IsShown() then
-		ToggleAllBags()
-	end
+	cargBags:SetBagsShown(false)
 end
 
 function module:GetPurchaseButton()
@@ -1103,10 +1101,16 @@ function module:OnLogin()
 		end
 	end
 
+	BankFrame:SetParent(B.HiddenFrame)
+
+	-- The hidden parent prevents Blizzard's visibility scripts from running.
 	local initBagType
 	function Backpack:OnBankOpened()
-		BankFrame.BankPanel:Show() -- must be shown first, BankFrame:OnShow reads GetActiveBankType()
-		BankFrame:Show()
+		-- Camelot's SetTab reads GetActiveBankType() while refreshing the bag buttons.
+		BankFrame.BankPanel:Show()
+		local tabID = C_Bank.CanViewBank(CHAR_BANK_TYPE) and BankFrame.characterBankTabID or BankFrame.accountBankTabID
+		BankFrame:SetTab(tabID)
+		BankFrame.BankPanel:OnShow()
 
 		if not initBagType then
 			module:UpdateBagSize()
@@ -1116,6 +1120,7 @@ function module:OnLogin()
 
 	function Backpack:OnBankClosed()
 		BankFrame.BankPanel:Hide()
+		BankFrame.BankPanel:OnHide()
 		self:GetContainer("Bank"):Hide()
 		self:GetContainer("Account"):Hide()
 
@@ -1604,9 +1609,9 @@ function module:OnLogin()
 
 	-- Init
 	C.db["Bags"]["GatherEmpty"] = not C.db["Bags"]["GatherEmpty"]
-	ToggleAllBags()
+	Backpack:Toggle()
 	C.db["Bags"]["GatherEmpty"] = not C.db["Bags"]["GatherEmpty"]
-	ToggleAllBags()
+	Backpack:Toggle()
 	module.initComplete = true
 
 	B:RegisterEvent("TRADE_SHOW", module.OpenBags)
@@ -1641,7 +1646,7 @@ function module:OnLogin()
 	SetCVar("professionAccessorySlotsExampleShown", 1)
 
 	-- BankFrame:SetTab auto-buys the free first tab via protected C_Bank.PurchaseBankTab,
-	-- which is forbidden since we show BankFrame from addon code; use the purchase button instead
+	-- which is forbidden when selecting the tab from addon code; use the purchase button instead
 	BankFrame.PurchaseFirstSlot = B.Dummy
 
 	-- Bank frame paging
