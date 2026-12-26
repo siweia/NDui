@@ -49,6 +49,7 @@ local presetGroups = {
 }
 local presetsByKey = {}
 local activeWatches = {}
+local targetContainers = {}
 local watchCooldowns = {}
 local presetSpells
 
@@ -272,13 +273,13 @@ local function CreateGlowAnimation(button)
 		glow:SetVertexColor(1, .8, 0)
 		glow:SetTexCoord(.15, .85, .15, .85)
 	end
-	glow:SetPoint("TOPLEFT", button, "TOPLEFT", -4, 4)
-	glow:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", 4, -4)
+	glow:SetPoint("TOPLEFT", button, "TOPLEFT", -5, 5)
+	glow:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", 5, -5)
 
 	local group = glow:CreateAnimationGroup()
 	group:SetLooping("BOUNCE")
 	local pulse = group:CreateAnimation("Alpha")
-	pulse:SetFromAlpha(.45)
+	pulse:SetFromAlpha(.6)
 	pulse:SetToAlpha(1)
 	pulse:SetDuration(.6)
 	pulse:SetSmoothing("IN_OUT")
@@ -525,6 +526,16 @@ local function UpdateWatchGroup(group, index, spellIDs)
 		end
 		watch.container:Show()
 		SetWatchAuraSpells(watch.container, watch.auraGroup, spellIDs)
+		if units[group.unit] == "target" and #spellIDs > 0 then
+			targetContainers[#targetContainers + 1] = watch.container
+		end
+	end
+end
+
+-- The target can change or disappear without firing UNIT_AURA.
+local function UpdateTargetAuras()
+	for _, container in ipairs(targetContainers) do
+		container:UpdateAllAuras()
 	end
 end
 
@@ -555,6 +566,7 @@ local function RefreshWatchDisplay(event, slot)
 	end
 	local settings = C.db.AuraWatch
 	local active = {}
+	wipe(targetContainers)
 	wipe(watchCooldowns)
 	if settings.Enable then
 		for i, group in ipairs(A:GetAuraWatchGroups()) do
@@ -574,6 +586,11 @@ local function RefreshWatchDisplay(event, slot)
 			watch.holder:Hide()
 			DisableWatchAuraContainer(watch.container)
 		end
+	end
+	if #targetContainers > 0 then
+		B:RegisterEvent("PLAYER_TARGET_CHANGED", UpdateTargetAuras)
+	else
+		B:UnregisterEvent("PLAYER_TARGET_CHANGED", UpdateTargetAuras)
 	end
 	if #watchCooldowns > 0 then
 		UpdateCooldowns()
