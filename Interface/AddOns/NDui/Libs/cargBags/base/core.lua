@@ -99,25 +99,68 @@ function cargBags:GetImplementation(name)
 	return self.classes.Implementation:Get(name)
 end
 
-local function toggleBag(forceopen)	cargBags.blizzard:Toggle(forceopen)	end
-local function toggleNoForce() cargBags.blizzard:Toggle() end
-local function closeBag() cargBags.blizzard:Hide() end
+-- A hidden parent prevents display but leaves IsBagOpen() true until Hide().
+local function resetBlizzardBags(impl)
+	if impl:IsShown() then return end -- UIParent was hidden
+	ContainerFrameCombinedBags:Hide()
+	for _, frame in ipairs(ContainerFrameContainer.ContainerFrames) do
+		frame:Hide()
+	end
+end
 
---- Overwrites Blizzards Bag-Toggle-Functions with the implementation's ones
+-- Direct requests from bank and trade events supersede pending bag hooks.
+function cargBags:SetBagsShown(shown)
+	self:SetScript("OnUpdate", nil)
+	if not shown and not self.blizzard:IsShown() then
+		resetBlizzardBags(self.blizzard) -- pending open cancelled before OnShow
+	else
+		self.blizzard:SetShown(shown)
+	end
+end
+
+-- OpenAllBags can call ToggleBackpack, and ToggleAllBags can call OpenBag.
+-- Only apply the outermost request, after its post-hook has run.
+local function applyBagRequest(self)
+	self:SetBagsShown(self.showBags)
+end
+
+local function requestBags(shown)
+	cargBags.showBags = shown
+	cargBags:SetScript("OnUpdate", applyBagRequest)
+end
+
+local function openBag() requestBags(true) end
+local function toggleBag() requestBags(not cargBags.blizzard:IsShown()) end
+local function closeBag() requestBags(false) end
+
+-- A hidden parent suppresses Blizzard's OnShow/OnHide sounds and item updates.
+-- Fullscreen panels reparent both types of bag frames.
+local function hideBlizzardBags()
+	ContainerFrameContainer:Hide()
+	ContainerFrameCombinedBags:SetParent(ContainerFrameContainer)
+	for _, frame in ipairs(ContainerFrameContainer.ContainerFrames) do
+		frame:SetParent(ContainerFrameContainer)
+	end
+end
+
+--- Hooks Blizzard's bag functions without tainting MailFrame_Show's PerformEmote.
 --  @param name <string> The name of the implementation [optional]
 function cargBags:ReplaceBlizzard(name)
 	local impl = name and cargBags:GetImplementation(name) or self.blizzard
 	self.blizzard = impl
 
-	-- Can we maybe live without hooking ToggleBag(id)?
-	ToggleAllBags = toggleNoForce
-	ToggleBag = toggleNoForce
-	ToggleBackpack = toggleNoForce
+	hideBlizzardBags()
+	impl:HookScript("OnHide", resetBlizzardBags)
+	hooksecurefunc("ContainerFrame_SetFullScreenFrame", hideBlizzardBags)
+	hooksecurefunc("ContainerFrame_ClearFullScreenFrame", hideBlizzardBags)
 
-	OpenAllBags = toggleBag	-- Name is misleading, Blizz-function actually toggles bags
-	OpenBackpack = toggleBag -- Blizz does not provide toggling here
-	OpenBag = toggleBag		-- fixed the loot won alert frame
+	hooksecurefunc("ToggleAllBags", toggleBag)
+	hooksecurefunc("ToggleBag", toggleBag)
+	hooksecurefunc("ToggleBackpack", toggleBag)
 
+	hooksecurefunc("OpenAllBags", openBag)
+	hooksecurefunc("OpenBackpack", openBag)
+	hooksecurefunc("OpenBag", openBag)
 	hooksecurefunc("CloseAllBags", closeBag)
 	hooksecurefunc("CloseBackpack", closeBag)
 
@@ -160,22 +203,14 @@ cargBags:SetScript("OnEvent", function(self, event)
 		self:ReplaceBlizzard(impl)
 	elseif(event == "BANKFRAME_OPENED") then
 		self.atBank = true
-
-		if(impl:IsShown()) then
-		--	impl:OnEvent("BAG_UPDATE") -- No need to update twice here, needs review
-		else
-			impl:Show()
-		end
+		self:SetBagsShown(true)
 
 		if(impl.OnBankOpened) then
 			impl:OnBankOpened()
 		end
 	elseif(event == "BANKFRAME_CLOSED") then
 		self.atBank = nil
-
-		if(impl:IsShown()) then
-			impl:Hide()
-		end
+		self:SetBagsShown(false)
 
 		if(impl.OnBankClosed) then
 			impl:OnBankClosed()

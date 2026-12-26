@@ -933,13 +933,11 @@ function module:UpdateAllBags()
 end
 
 function module:OpenBags()
-	OpenAllBags(true)
+	cargBags:SetBagsShown(true)
 end
 
 function module:CloseBags()
-	if self.Bags and self.Bags:IsShown() then
-		ToggleAllBags()
-	end
+	cargBags:SetBagsShown(false)
 end
 
 function module:GetPurchaseButton()
@@ -1556,8 +1554,8 @@ function module:OnLogin()
 
 	-- Init
 	C_Timer_After(0, function()
-		ToggleAllBags()
-		ToggleAllBags()
+		Backpack:Toggle()
+		Backpack:Toggle()
 	end)
 	module.initComplete = true
 
