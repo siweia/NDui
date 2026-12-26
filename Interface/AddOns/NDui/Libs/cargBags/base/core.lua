@@ -163,8 +163,6 @@ function cargBags:ReplaceBlizzard(name)
 	hooksecurefunc("OpenBag", openBag)
 	hooksecurefunc("CloseAllBags", closeBag)
 	hooksecurefunc("CloseBackpack", closeBag)
-
-	BankFrame:UnregisterAllEvents()
 end
 
 --- Flags the implementation to handle Blizzards Bag-Toggle-Functions

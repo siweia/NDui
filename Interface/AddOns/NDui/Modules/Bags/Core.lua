@@ -1060,10 +1060,15 @@ function module:OnLogin()
 		end
 	end
 
+	BankFrame:SetParent(B.HiddenFrame)
+
+	-- The hidden parent prevents Blizzard's visibility scripts from running.
 	local initBagType
 	function Backpack:OnBankOpened()
-		BankFrame:Show()
+		BankFrame:RefreshTabVisibility()
+		BankFrame:SelectDefaultTab()
 		BankFrame.BankPanel:Show()
+		BankFrame.BankPanel:OnShow()
 
 		if not initBagType then
 			module:UpdateBagSize()
@@ -1073,6 +1078,7 @@ function module:OnLogin()
 
 	function Backpack:OnBankClosed()
 		BankFrame.BankPanel:Hide()
+		BankFrame.BankPanel:OnHide()
 		self:GetContainer("Bank"):Hide()
 		self:GetContainer("Account"):Hide()
 
