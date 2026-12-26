@@ -49,6 +49,7 @@ local presetGroups = {
 }
 local presetsByKey = {}
 local activeWatches = {}
+local targetContainers = {}
 local watchCooldowns = {}
 local presetSpells
 
@@ -511,6 +512,16 @@ local function UpdateWatchGroup(group, index, spellIDs)
 		end
 		watch.container:Show()
 		SetWatchAuraSpells(watch.container, watch.auraGroup, spellIDs)
+		if units[group.unit] == "target" and #spellIDs > 0 then
+			targetContainers[#targetContainers + 1] = watch.container
+		end
+	end
+end
+
+-- The target can change or disappear without firing UNIT_AURA.
+local function UpdateTargetAuras()
+	for _, container in ipairs(targetContainers) do
+		container:UpdateAllAuras()
 	end
 end
 
@@ -540,6 +551,7 @@ local function RefreshWatchDisplay(event, slot)
 	end
 	local settings = C.db.AuraWatch
 	local active = {}
+	wipe(targetContainers)
 	wipe(watchCooldowns)
 	if settings.Enable then
 		for i, group in ipairs(A:GetAuraWatchGroups()) do
@@ -559,6 +571,11 @@ local function RefreshWatchDisplay(event, slot)
 			watch.holder:Hide()
 			DisableWatchAuraContainer(watch.container)
 		end
+	end
+	if #targetContainers > 0 then
+		B:RegisterEvent("PLAYER_TARGET_CHANGED", UpdateTargetAuras)
+	else
+		B:UnregisterEvent("PLAYER_TARGET_CHANGED", UpdateTargetAuras)
 	end
 	if #watchCooldowns > 0 then
 		UpdateCooldowns()
