@@ -59,6 +59,7 @@ function M:RaidTool_Header()
 	frame:SetScript("OnDoubleClick", function(_, btn)
 		if btn == "RightButton" and (IsShiftKeyDown() or (IsPartyLFG() and IsLFGComplete() or not IsInInstance())) then
 			LeaveParty()
+			C_PartyInfo.DelveTeleportOut()
 		end
 	end)
 	frame:SetScript("OnHide", function(self)
