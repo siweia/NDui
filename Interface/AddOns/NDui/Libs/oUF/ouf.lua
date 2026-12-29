@@ -974,18 +974,33 @@ do
 		updateDriver(self)
 	end
 
-	-- NDui: spread complete prebuilt frames over time; the normal style initializes them on first use.
+	-- NDui: queue missing visuals at login, then prebuild them after entering the world.
 	function nameplateDriverMixin:Prewarm(count, create)
 		argcheck(count, 2, 'number')
 		argcheck(create, 3, 'function')
-		if(self.prewarmPool) then return end
+		if(self.prewarmPool or self.numPlates >= count) then return end
 
 		self.prewarmPool = {}
+		local timer
+		local function finishPrewarm()
+			self.prewarmOnEvent = nil
+			self:UnregisterEvent('PLAYER_ENTERING_WORLD')
+			self:UnregisterEvent('PLAYER_LEAVING_WORLD')
+			self:UnregisterEvent('PLAYER_REGEN_ENABLED')
+		end
+
 		local function createNext()
-			if(self.numPlates >= count) then return end
+			timer = nil
+			if(self.numPlates >= count) then
+				finishPrewarm()
+				return
+			end
 			if(InCombatLockdown()) then
-				self.prewarmResume = createNext
 				self:RegisterEvent('PLAYER_REGEN_ENABLED')
+				return
+			end
+			if(GetFramerate() < 30) then
+				timer = C_Timer.NewTimer(1, createNext)
 				return
 			end
 
@@ -998,20 +1013,33 @@ do
 			create(object)
 			table.insert(self.prewarmPool, object)
 
-			if(self.numPlates < count) then C_Timer.After(.1, createNext) end
+			if(self.numPlates < count) then
+				timer = C_Timer.NewTimer(.25, createNext)
+			else
+				finishPrewarm()
+			end
 		end
 
-		C_Timer.After(3, createNext)
+		self.prewarmOnEvent = function(event)
+			if(timer) then
+				timer:Cancel()
+				timer = nil
+			end
+			self:UnregisterEvent('PLAYER_REGEN_ENABLED')
+			if(event ~= 'PLAYER_LEAVING_WORLD') then
+				-- Let the client finish loading the world and nearby units before creating extra plates.
+				timer = C_Timer.NewTimer(event == 'PLAYER_ENTERING_WORLD' and 10 or 1, createNext)
+			end
+		end
+		self:RegisterEvent('PLAYER_ENTERING_WORLD')
+		self:RegisterEvent('PLAYER_LEAVING_WORLD')
 	end
 
 	local function driverEventHandler(self, event, unit)
 		if(event == 'PLAYER_LOGIN') then
 			updateDriver(self)
-		elseif(event == 'PLAYER_REGEN_ENABLED') then
-			self:UnregisterEvent(event)
-			local resume = self.prewarmResume
-			self.prewarmResume = nil
-			if(resume) then resume() end
+		elseif(event == 'PLAYER_ENTERING_WORLD' or event == 'PLAYER_LEAVING_WORLD' or event == 'PLAYER_REGEN_ENABLED') then
+			self.prewarmOnEvent(event)
 		elseif(event == 'PLAYER_TARGET_CHANGED') then
 			local nameplate = C_NamePlate.GetNamePlateForUnit('target')
 			if(not nameplate or not nameplate.unitFrame) then return end
