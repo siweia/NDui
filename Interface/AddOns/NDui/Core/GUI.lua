@@ -741,8 +741,15 @@ loader:SetScript("OnEvent", function(self, _, addon)
 		C.db["Reset5"] = true
 	end
 
+	-- Legacy raid buff modes included the defensive display in the same setting.
+	local ufs = C.db["UFs"]
+	local raidBuffType = ufs["RaidBuffType"]
+	if raidBuffType == 3 or raidBuffType == 4 then
+		ufs["RaidBuffType"] = raidBuffType == 4 and 2 or 1
+		ufs["RaidBigDefensive"] = true
+	end
+
 	if not C.db["Reset7"] then
-		local ufs = C.db["UFs"]
 		-- "Show all, others gray" (debuffType 5) merged into "Show all" (2)
 		for _, v in pairs({"Player", "Target", "Focus"}) do
 			if ufs[v.."DebuffType"] == 5 then
