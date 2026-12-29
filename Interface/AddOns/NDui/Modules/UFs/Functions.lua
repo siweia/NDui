@@ -1421,10 +1421,11 @@ function UF:ConfigureBuffAndDebuff(element, isDebuff)
 	local vType = isDebuff and "Debuff" or "Buff"
 	local isRaid = value == "Raid"
 	local filterType = C.db["UFs"][value..vType.."Type"]
+	local filterOptions = (AURA_FILTER_OPTIONS[value] or UNITFRAME_AURA_FILTERS)[vType]
+	if not filterOptions[filterType] then filterType = 1 end
 	element.__filterType = filterType
 	element.num = filterType ~= 1 and C.db["UFs"][value.."Num"..vType] or 0
-	local filterOptions = AURA_FILTER_OPTIONS[value] or UNITFRAME_AURA_FILTERS
-	element.filter = filterOptions[vType][filterType]
+	element.filter = filterOptions[filterType]
 	element.size = C.db["UFs"][value..vType.."Size"]
 	element.showDebuffTypeBorder = isDebuff and (isRaid or C.db["UFs"]["DebuffColor"])
 	element.__debuffBorderSize = (isDebuff and isRaid) and C.db["UFs"]["RaidDebuffBorderSize"] or 1
