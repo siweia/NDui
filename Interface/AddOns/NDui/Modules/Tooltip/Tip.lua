@@ -39,7 +39,31 @@ function TT:GetUnit()
 	local data = self:GetTooltipData()
 	local guid = data and B:NotSecretValue(data.guid) and data.guid
 	local mouseover = UnitExists("mouseover") and "mouseover"
-	local unit = guid and UnitTokenFromGUID(guid) or mouseover
+	local unit = guid and UnitTokenFromGUID(guid)
+	if not unit and guid then
+		-- UnitTokenFromGUID can return nil for a party/raid member while a
+		-- unit tooltip is being built. Resolve the group token by GUID (as
+		-- ItemLevel.lua's GetInspectUnit does) before falling back to
+		-- mouseover; in instances a stale mouseover would otherwise rewrite
+		-- the tooltip for the previously hovered player.
+		if UnitGUID("player") == guid then
+			unit = "player"
+		else
+			local prefix, count = "party", GetNumSubgroupMembers()
+			if IsInRaid() then
+				prefix, count = "raid", GetNumGroupMembers()
+			end
+			for i = 1, count do
+				local token = format("%s%d", prefix, i)
+				local tokenGuid = UnitGUID(token)
+				if B:NotSecretValue(tokenGuid) and tokenGuid == guid then
+					unit = token
+					break
+				end
+			end
+		end
+	end
+	unit = unit or mouseover
 	return unit, guid
 end
 
